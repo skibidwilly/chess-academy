@@ -100,3 +100,25 @@
  .tiles .tile{min-height:200px}
  .prate b{font-size:26px}
 }
+/* ---------- website: phone-only screen and install sheet (1.4) ---------- */
+html.gated .shell,html.gated #intro,html.gated .mbar{display:none!important}
+.gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.gate-box{max-width:560px;text-align:center;display:grid;justify-items:center;gap:14px;animation:viewIn .5s cubic-bezier(.2,.8,.2,1) both}
+.gate-box h1{font-size:clamp(28px,4vw,40px)}
+.gate-box p{color:var(--mute);margin:0;font-size:17px}
+.gate-tile,.stile{position:relative;display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;width:110px;height:110px}
+.gate-tile i:nth-child(1),.gate-tile i:nth-child(4),.stile i:nth-child(1),.stile i:nth-child(4){background:var(--lt)}
+.gate-tile i:nth-child(2),.gate-tile i:nth-child(3),.stile i:nth-child(2),.stile i:nth-child(3){background:var(--dk)}
+.gate-tile piece,.stile piece{position:absolute;inset:6px;width:auto;height:auto}
+.gate-url{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.gate-url code{font-size:16px;font-weight:700;word-break:break-all}
+.gate-small{font-size:14px!important}
+.isheet{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:90;background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 20px 50px -10px rgba(0,0,0,.35);animation:sheetIn .4s cubic-bezier(.2,.8,.2,1) both;max-width:520px;margin:0 auto}
+.isheet.out{transform:translateY(120%);transition:transform .3s}
+@keyframes sheetIn{from{transform:translateY(120%)}}
+.ihead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.ihead b{font-size:18px}
+.stile{width:44px;height:44px;border-radius:11px;flex:none}.stile piece{inset:2px}
+.ibody p{margin:0 0 8px;color:#2f372f}
+.isteps{margin:0 0 12px;padding-left:20px;line-height:1.7}
+.ish{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:#2f6fb3;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
