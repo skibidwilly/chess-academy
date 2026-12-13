@@ -4,6 +4,11 @@ Personal chess training app: lessons, 70 openings and traps, 6,000 rated puzzles
 trainers, Middlegame Academy, master games, bots, Coach Sam (Stockfish move ratings and explanations),
 game analysis, Chess.com import with a personal training plan, and Chess Intelligence.
 
+## Play on your phone
+Open **https://skibidwilly.github.io/chess-academy/** on your phone, then use the browser menu: "Add to Home Screen" (iPhone: Share → Add to Home Screen). It works offline after the first visit.
+
+To publish changes to the website: `node tools/publish-web.js` (copies `app/` to the `gh-pages` branch).
+
 ## Two ways to run it
 - **Website / phone** – the `app/` folder is a complete static website. Open it from any web host (for example
   GitHub Pages), then use "Add to Home Screen" on your phone. It works offline after the first visit.
