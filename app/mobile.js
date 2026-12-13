@@ -39,7 +39,10 @@
  addEventListener('hashchange',()=>open(false));
  addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
  if(!web)return;
- if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let done=false;
+  // when an update takes over, reload once so the new version shows straight away
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
 
  /* ---------- install to home screen, offered automatically ---------- */
  if(standalone)return;// already opened from the home screen
