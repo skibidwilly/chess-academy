@@ -1,0 +1,57 @@
+{
+  "name": "chess-academy",
+  "productName": "Chess Academy",
+  "version": "1.4.0",
+  "description": "Personal chess training app.",
+  "main": "main.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron make-icon.js",
+    "dist": "electron-builder --win portable nsis"
+  },
+  "devDependencies": {
+    "electron": "^37.10.3",
+    "electron-builder": "^26.18.0",
+    "stockfish": "^19.0.2"
+  },
+  "build": {
+    "appId": "personal.chessacademy",
+    "productName": "Chess Academy",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "ChessAcademy-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "ChessAcademy-${version}-setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "extraResources": [
+      {
+        "from": "vendor/piper",
+        "to": "piper",
+        "filter": [
+          "**/*",
+          "!pkgconfig/**"
+        ]
+      },
+      {
+        "from": "vendor/voices",
+        "to": "voices"
+      }
+    ]
+  }
+}
