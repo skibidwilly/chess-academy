@@ -72,44 +72,79 @@ function lipSync(host,analyser){
  step()}
 function endLip(host){cancelAnimationFrame(lipRaf);const m=host&&host.querySelector('svg.face .mouth');if(m)m.style.transform=''}
 // Speak a line in Sam's voice (Piper neural voice; Windows voice as a backup) and move his mouth.
+// One audio context for speech and board sounds, unlocked by the first touch (iOS needs a user gesture).
+function audioCtx(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();sndCtx=actx}if(actx.state==='suspended')actx.resume();return actx}
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(_){}// play even when the iPhone is on silent, like a game
+addEventListener('pointerdown',()=>{try{audioCtx()}catch(_){}},{capture:true,passive:true});
+const coachVoiceId=()=>{try{return C().voice||'ryan'}catch(_){return'ryan'}};
+// Website: Piper neural voices run in a background worker (voice/voice-worker.js); the voice files download once, then stay cached.
+let VW=null,vwN=0;const vwWait={},vwReady={},vwLoading={};
+function voiceWorker(){if(VW!==null)return VW;try{VW=new Worker('voice/voice-worker.js',{type:'module'});
+ VW.onmessage=e=>{const d=e.data;if(d.type==='progress'){voiceProgress(d);return}const w=vwWait[d.id];if(w){delete vwWait[d.id];w(d)}};
+ VW.onerror=()=>{VW=false;for(const k in vwWait){vwWait[k]({ok:false});delete vwWait[k]}}}catch(_){VW=false}return VW}
+const vwCall=m=>new Promise(r=>{const w=voiceWorker();if(!w)return r({ok:false});const id=++vwN;vwWait[id]=r;w.postMessage(Object.assign({id},m))});
+let vpLast=0;function voiceProgress(d){const el=document.getElementById('voiceProg');const pct=d.total?Math.round(d.loaded/d.total*100):0;
+ if(el){el.hidden=false;el.textContent=`Downloading the natural voice… ${pct}%`}if(pct>=100&&el)setTimeout(()=>el.hidden=true,1500)}
+function loadNeural(v){if(vwReady[v]||vwLoading[v]||window.coachVoice)return;vwLoading[v]=vwCall({type:'load',voice:v}).then(r=>{if(r.ok){vwReady[v]=true;toast('The coach\'s natural voice is ready.')}else delete vwLoading[v]})}
+async function playWav(ab,host,id){const ctx=audioCtx();const buf=await ctx.decodeAudioData(ab);if(id!==speakId)return false;
+ const src=ctx.createBufferSource(),an=ctx.createAnalyser(),gain=ctx.createGain();an.fftSize=512;gain.gain.value=1.15;
+ src.buffer=buf;src.connect(gain);gain.connect(an);an.connect(ctx.destination);curSrc=src;
+ src.onended=()=>{if(curSrc===src)curSrc=null;endLip(host)};src.start();lipSync(host,an);return true}
+// Best built-in voice as a stand-in while the natural voice downloads (enhanced/premium voices first).
+function bestSystemVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));if(!vs.length)return null;
+ const score=v=>(/premium/i.test(v.name)?40:0)+(/enhanced|neural|natural/i.test(v.name)?30:0)+(/^en[-_]US/i.test(v.lang)?5:0)+(/(Aaron|Evan|Nathan|Tom|Alex|Daniel|Guy|Ryan|Davis|Andrew|Brian|Christopher)/.test(v.name)?8:0)-(/(compact|Fred|Albert|Bad News|Bells|Boing|Bubbles|Cellos|Jester|Organ|Trinoids|Whisper|Zarvox|Superstar|Wobble|Bahh|Junior|Ralph)/i.test(v.name)?60:0);
+ return vs.sort((x,y)=>score(y)-score(x))[0]}
 async function speak(text,host){
  clearTimeout(talkTimer);stopSpeech();const id=speakId;
  const fallback=()=>{talk(host,true);talkTimer=setTimeout(()=>talk(host,false),Math.min(2600,300+text.length*28))};
  if(!VOICE.on){fallback();return}
  if(window.coachVoice){
   try{
-   const wav=await window.coachVoice.say(sayable(text));
+   const wav=await window.coachVoice.say(sayable(text),coachVoiceId());
    if(id!==speakId)return;
    if(wav&&wav.byteLength>100){
-    actx=actx||new AudioContext();if(actx.state==='suspended')await actx.resume();
-    const buf=await actx.decodeAudioData(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength));
-    if(id!==speakId)return;
-    const src=actx.createBufferSource(),an=actx.createAnalyser(),gain=actx.createGain();an.fftSize=512;gain.gain.value=1.15;
-    src.buffer=buf;src.connect(gain);gain.connect(an);an.connect(actx.destination);curSrc=src;
-    src.onended=()=>{if(curSrc===src)curSrc=null;endLip(host)};
-    src.start();lipSync(host,an);return}
+    if(await playWav(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength),host,id)!==false)return;return}
   }catch(e){if(id!==speakId)return}}
+ if(!window.coachVoice){const v=coachVoiceId();
+  if(vwReady[v]){talk(host,true);const r=await vwCall({type:'say',voice:v,text:sayable(text)});if(id!==speakId)return;
+   if(r.ok){try{if(await playWav(r.wav,host,id)!==false)return}catch(_){}}talk(host,false)}
+  else loadNeural(v)}
+ if(id!==speakId)return;
  if(!('speechSynthesis' in window)){fallback();return}
- const u=new SpeechSynthesisUtterance(sayable(text));if(VOICE.v)u.voice=VOICE.v;u.rate=1.05;
+ const u=new SpeechSynthesisUtterance(sayable(text));const sv=VOICE.v||bestSystemVoice();if(sv)u.voice=sv;u.rate=coachVoiceId()==='joe'?1.12:1.0;u.pitch=coachVoiceId()==='joe'?1.08:1;
  u.onstart=()=>talk(host,true);u.onend=u.onerror=()=>talk(host,false);
  speechSynthesis.speak(u);talkTimer=setTimeout(()=>talk(host,false),Math.max(4000,text.length*90))}
 addEventListener('hashchange',stopSpeech);
 
 /* ---------- move sounds (synthesised with Web Audio, no files) ---------- */
-let sndCtx=null;
+let sndCtx=null;const SND={};
+// Each sound is rendered once with an OfflineAudioContext, then replayed instantly from a buffer.
+// Model: a felt-padded wooden piece landing on a wooden board = a short click, a hollow body resonance and a soft low thump.
+function renderSound(type){const sr=44100,len=Math.round(sr*(type==='end'||type==='start'?1.1:type==='check'||type==='promote'||type==='capture-check'?.5:.32));
+ const o=new OfflineAudioContext(1,len,sr),out=o.createDynamicsCompressor();out.threshold.value=-10;out.ratio.value=4;out.connect(o.destination);
+ const noise=(t,dur,gain,f,q,type2='bandpass')=>{const n=Math.round(sr*dur),b=o.createBuffer(1,n,sr),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+  const s=o.createBufferSource();s.buffer=b;const fl=o.createBiquadFilter();fl.type=type2;fl.frequency.value=f;fl.Q.value=q;const g=o.createGain();g.gain.value=gain;s.connect(fl);fl.connect(g);g.connect(out);s.start(t)};
+ const ring=(t,f,dur,gain,typ='sine')=>{const os=o.createOscillator(),g=o.createGain();os.type=typ;os.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.002);g.gain.exponentialRampToValueAtTime(.0005,t+dur);os.connect(g);g.connect(out);os.start(t);os.stop(t+dur+.02)};
+ const tock=(t,k=1,pitch=1)=>{noise(t,.012,1.1*k,2600*pitch,1.4);ring(t,640*pitch,.07,.32*k);ring(t,1190*pitch,.045,.16*k);ring(t,1870*pitch,.025,.08*k);ring(t,170*pitch,.06,.35*k)};
+ const chime=(t,fs,gain,dur)=>fs.forEach((f,i)=>{ring(t+i*.07,f,dur,gain);ring(t+i*.07,f*2.01,dur*.6,gain*.25)});
+ switch(type){
+  case'move':tock(0);break;
+  case'capture':noise(0,.008,1.3,4200,1.2);tock(.012,1.25,.86);noise(.012,.05,.5,900,.8);break;
+  case'castle':tock(0,.95);tock(.085,.95,.94);break;
+  case'check':tock(0);chime(.03,[880,1318],.09,.35);break;
+  case'capture-check':noise(0,.008,1.3,4200,1.2);tock(.012,1.25,.86);chime(.04,[880,1318],.09,.35);break;
+  case'promote':tock(0);chime(.04,[784,988,1318],.08,.4);break;
+  case'premove':noise(0,.01,.6,3200,1.8);ring(0,900,.03,.08);break;
+  case'illegal':ring(0,180,.12,.18,'triangle');ring(.05,150,.12,.14,'triangle');break;
+  case'lowtime':ring(0,1500,.05,.12);ring(.12,1500,.05,.12);break;
+  case'start':chime(0,[523,659,784],.07,.7);break;
+  case'end':chime(0,[784,659,523,392],.08,.8);break}
+ return o.startRendering()}
 function playSound(type){if(store.sound==='off')return;
- try{sndCtx=sndCtx||new (window.AudioContext||window.webkitAudioContext)();const a=sndCtx;if(a.state==='suspended')a.resume();const t=a.currentTime+.005;
-  const tone=(f,dur,gain,delay=0,typ='triangle')=>{const o=a.createOscillator(),g=a.createGain();o.type=typ;o.frequency.setValueAtTime(f,t+delay);o.frequency.exponentialRampToValueAtTime(Math.max(40,f*.55),t+delay+dur);g.gain.setValueAtTime(gain,t+delay);g.gain.exponentialRampToValueAtTime(.0008,t+delay+dur);o.connect(g);g.connect(a.destination);o.start(t+delay);o.stop(t+delay+dur+.03)};
-  const knock=(dur,gain,delay=0,freq=1500,q=1.1)=>{const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,5);
-   const s=a.createBufferSource();s.buffer=buf;const fl=a.createBiquadFilter();fl.type='bandpass';fl.frequency.value=freq;fl.Q.value=q;const g=a.createGain();g.gain.value=gain;s.connect(fl);fl.connect(g);g.connect(a.destination);s.start(t+delay)};
-  if(type==='move'){knock(.08,1.6,0,1250);tone(300,.05,.12)}
-  else if(type==='capture'){knock(.1,2,0,900);tone(210,.08,.2);knock(.05,.9,.035,2400)}
-  else if(type==='castle'){knock(.07,1.4,0,1250);knock(.07,1.4,.1,1150)}
-  else if(type==='promote'){knock(.07,1.4,0,1250);tone(660,.18,.12,.05,'sine');tone(990,.2,.1,.12,'sine')}
-  else if(type==='check'||type==='capture-check'){if(type==='capture-check')knock(.1,2,0,900);else knock(.08,1.6,0,1250);tone(1046,.16,.09,.04,'sine')}
-  else if(type==='premove')knock(.04,.6,0,2600)
-  else if(type==='end'){tone(523,.3,.12,0,'sine');tone(659,.3,.1,.12,'sine');tone(784,.45,.1,.24,'sine')}
-  else if(type==='lowtime')tone(880,.08,.07,0,'square')}catch(_){}}
+ try{const ctx=audioCtx();const go=b=>{const s=ctx.createBufferSource();s.buffer=b;const g=ctx.createGain();g.gain.value=.9;s.connect(g);g.connect(ctx.destination);s.start()};
+  if(SND[type]&&SND[type].then)SND[type].then(go);else if(SND[type])go(SND[type]);else SND[type]=renderSound(type).then(b=>{SND[type]=b;go(b);return b})}catch(_){}}
+// Render the common sounds ahead of time so the very first move has no delay.
+setTimeout(()=>{try{if(window.OfflineAudioContext)for(const t of['move','capture','castle','check','premove'])if(!SND[t])SND[t]=renderSound(t).then(b=>SND[t]=b)}catch(_){}},1500);
 
 /* ---------- effects ---------- */
 function burst(host){if(RM)return;const cols=['#5f9b3c','#f0b400','#ebecd0','#739552','#ff7a59'];
@@ -235,7 +270,7 @@ const lb=Board(lbEl,{moves:s=>L.busy||(L.done&&LESSONS[L.i].goal!=='read')?[]:le
 const lmsg=$('#lmsg');
 function lessonList(){
  $('#llist').innerHTML=GROUPS.map(g=>`<h4>${g}</h4>`+LESSONS.map((l,i)=>l.group!==g?'':`<button data-l="${i}" class="${i===L.i?'on':''} ${store.done.includes(l.id)?'ok':''}"${i===L.i?' aria-current="step"':''}><span class="ck" aria-hidden="true">${store.done.includes(l.id)?'✓':''}</span>${l.title}</button>`).join('')).join('');
- const on=$('#llist .on');if(on)on.scrollIntoView({block:'nearest'})}
+ scrollInside($('#llist'),$('#llist .on'))}
 $('#llist').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)startLesson(+b.dataset.l)});
 function startLesson(i){const les=LESSONS[i];
  L={i,s:parseFEN(les.fen),stars:new Set((les.stars||[]).map(sqIdx)),done:false,busy:false};
@@ -462,7 +497,7 @@ function Game(root,cfg){
   const rows=[];for(let i=0;i<g.sans.length;i+=2)rows.push(`<li><span>${i/2+1}.</span><b>${g.sans[i]}${badgeHTML(g.cls[i])}</b><b>${g.sans[i+1]||''}${badgeHTML(g.cls[i+1])}</b></li>`);
   q('.g-moves').innerHTML=rows.join('')||'<li style="display:block;color:var(--mute)">No moves yet.</li>';
   q('.g-moves').scrollTop=1e6;q('.g-undo').disabled=!g.sans.length||g.phase==='review'||!!g.flag;q('.g-review').disabled=!g.sans.length;q('.g-resign').disabled=!g.sans.length||!!st||!!g.resigned||human();q('.g-hint').disabled=human();capt();clockUI()}
- function start(who){g.who=who;g.gen++;lowWarned=false;Object.assign(g,{endState:null,premoves:[],flag:null,flagSide:null,rated:false,unrated:'',resigned:false,ratingRes:null,acc:[],id:Date.now(),hist:[parseFEN(START)],sans:[],ucis:[],lasts:[],cls:[],me:human()?'w':q('.g-color').value,thinking:false,phase:'',anim:null,badge:null,arrows:null,flipEach:who.flipEach!==false});
+ function start(who){g.who=who;g.gen++;lowWarned=false;playSound('start');Object.assign(g,{endState:null,premoves:[],flag:null,flagSide:null,rated:false,unrated:'',resigned:false,ratingRes:null,acc:[],id:Date.now(),hist:[parseFEN(START)],sans:[],ucis:[],lasts:[],cls:[],me:human()?'w':q('.g-color').value,thinking:false,phase:'',anim:null,badge:null,arrows:null,flipEach:who.flipEach!==false});
   q('.gres').hidden=true;q('.opp-av').innerHTML=avatar(who);q('.opp-nm').textContent=who.name+(who.lvl?` (${who.lvl})`:'');
   q('.me-av').innerHTML=avatar(human()?{bg:'#e9ece5',piece:'P'}:ME);
   q('.sp-name').textContent=cfg.speakerName?cfg.speakerName(g):who.name;q('.me-nm').textContent=youName()||'You';
@@ -487,7 +522,7 @@ function Game(root,cfg){
  q('.g-resign').onclick=()=>{if(human()||!g.sans.length||g.resigned||gstat())return;g.gen++;g.thinking=false;g.phase='';g.resigned=true;g.premoves=[];if(g.clock)g.clock.run=null;liveSave();const rec=saveGame(g);harvestMistakes(rec);g.ratingRes=rateGame(g,0);draw();CA.emit('gameEnd',{g,rec,score:0,state:'resign'});autoBackup('game');cfg.onEnd&&cfg.onEnd(g,'resign',false,api);showResult('resign')};
  const gopts=q('.gopts');
  root.querySelector('.gbar').onclick=e=>{const b=e.target.closest('[data-gb]');if(!b)return;const k=b.dataset.gb;
-  if(k==='opt'){gopts.hidden=false;return}const sel={resign:'.g-resign',hint:'.g-hint',undo:'.g-undo'}[k];if(sel)q(sel).click()};
+  if(k==='opt'){gopts.hidden=false;return}if(k==='resign'){if(human()||!g.sans.length||g.resigned||gstat())return;(CA.confirmBox||((t,y)=>confirm(t)&&y))('Resign this game?',()=>q('.g-resign').click());return}const sel={hint:'.g-hint',undo:'.g-undo'}[k];if(sel)q(sel).click()};
  gopts.onclick=e=>{const b=e.target.closest('[data-go]');if(!b&&e.target!==gopts)return;gopts.hidden=true;if(!b)return;const k=b.dataset.go;
   if(k==='new')q('.g-new').click();
   if(k==='color'){const s=q('.g-color');s.value=s.value==='w'?'b':'w';s.dispatchEvent(new Event('change'))}
@@ -617,7 +652,7 @@ const coachGame=Game($('#cplay'),{mode:'coach',voice:true,back:'Coach',undoLine:
 
 const LEGEND={brilliant:'A sacrifice that works.',great:'The only good move in the position.',best:"Stockfish's top choice.",excellent:'Almost as good as the best move.',good:'Decent, but there was better.',book:'A known opening move.',inaccuracy:'A small slip.',mistake:'Gives away part of your advantage.',miss:'You missed the chance to punish a mistake.',blunder:'A serious error that loses material or the game.'};
 function renderCoach(){
- $('#cface').innerHTML=coachFace(C(),'happy');$('#cname').textContent=C().name;
+ $('#cface').innerHTML=coachFace(C(),'happy');$('#cname').textContent=C().name;if(VOICE.on)loadNeural(coachVoiceId());
  $('#cpickc').innerHTML=Object.entries(COACHES).map(([k,c])=>`<button class="cchoice${(store.coachId||'sam')===k?' on':''}" data-coach="${k}"><span class="cmini">${coachFace(c,'happy')}</span><b>${c.name}</b><small>${c.tone==='hype'?'Hype streamer energy':'Calm and patient'}</small></button>`).join('');
  $('#csay').textContent=`Say something, ${C().name.replace('Coach ','')}`;
  $('#cintro').textContent=HYPE()?"Yo! Coach Blitz here. Play me a game and I'll react to every single move, live. Brilliant? I'll lose it. Blunder? I'll let you know.":"Hey, I'm Sam! Play a game with me and I'll tell you how every move went, from Brilliant to Blunder, and help you get better.";
@@ -702,7 +737,7 @@ function aSummary(){
  $('#acounts').innerHTML=`<tr><th></th><th>${esc(g.white)}</th><th>${esc(g.black)}</th></tr>`+CLASS_ORDER.map(c=>`<tr><td><span class="mb">${rateIcon(c)}</span> ${CLASSES[c].label}</td><td>${count(c,0)}</td><td>${count(c,1)}</td></tr>`).join('');
  aList();aGraph()}
 function aList(){const rows=[];for(let i=0;i<A.sans.length;i+=2)rows.push(`<li><span>${i/2+1}.</span>${[i,i+1].map(k=>k<A.sans.length?`<button class="mv${A.ply===k+1?' on':''}" data-p="${k+1}">${A.sans[k]}${badgeHTML(A.cls[k])}</button>`:'<b></b>').join('')}</li>`);
- $('#amoves').innerHTML=rows.join('');const on=$('#amoves .on');if(on)on.scrollIntoView({block:'nearest'})}
+ $('#amoves').innerHTML=rows.join('');scrollInside($('#amoves'),$('#amoves .on'))}
 $('#amoves').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)aGo(+b.dataset.p)});
 function aGraph(){const svg=$('#agraph'),W=svg.clientWidth||400,H=96,n=A.pos.length;if(!A.ready||n<2){svg.innerHTML='';return}
  const x=i=>i/(n-1)*W,y=i=>H-(winPct(Math.max(-1500,Math.min(1500,A.ev[i])))/100)*H;
@@ -1086,7 +1121,7 @@ const CA=window.CA={views:{},handlers:{},
  $,save,sleep,pc,mini,say,esc,pick,signed,clean,Board,speak,stopSpeech,coachFace,C,burst,shake,toast,
  srsAdd,srsResult,srsDue,bump,T,ELO,BOTS,botGame,coachGame,openReview,setPMode,PZ,THEMES,weakThemes,phaseOf,phaseAcc,
  ENDGAMES,startEg,setDTab,analyseWhite,explain,harvestMistakes,saveGame,gamePGN,exportPGN,parsePGN,avatar,badgeHTML,
- dailyPlan,renderPlan,autoBackup,eloEngine,playSound,currentTC,parseTC,migrateStore,LEGEND,NAME,route:()=>route(),
+ dailyPlan,renderPlan,autoBackup,scrollInside,speak,eloEngine,playSound,currentTC,parseTC,migrateStore,LEGEND,NAME,route:()=>route(),
  get storeProblem(){return storeProblem}};
 
 /* ---------- routing ---------- */
@@ -1098,6 +1133,9 @@ const toTop=()=>{scrollTo({top:0,behavior:'instant'});document.scrollingElement&
 new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(t.hidden||!(t instanceof HTMLElement)||getComputedStyle(t).position==='fixed'||t.matches('.gopts,.gres,.msg,[aria-live]'))continue;
  if(t.classList.contains('view')||(t.parentElement&&t.parentElement.classList.contains('view'))||(t.parentElement&&t.parentElement.parentElement&&t.parentElement.parentElement.classList.contains('view')&&t.tagName!=='P')){toTop();break}}})
  .observe(document.querySelector('main')||document.body,{attributes:true,attributeFilter:['hidden'],subtree:true});
+function scrollInside(box,el){if(!box||!el)return;const b=box.getBoundingClientRect(),r=el.getBoundingClientRect();
+ if(box.scrollHeight>box.clientHeight+2){if(r.top<b.top)box.scrollTop+=r.top-b.top-6;else if(r.bottom>b.bottom)box.scrollTop+=r.bottom-b.bottom+6}
+ if(box.scrollWidth>box.clientWidth+2){if(r.left<b.left)box.scrollLeft+=r.left-b.left-12;else if(r.right>b.right)box.scrollLeft+=r.right-b.right+12}}
 function route(){const V=allViews(),v=V.includes(location.hash.slice(1))?location.hash.slice(1):'home';
  for(const x of V){const el=$('#v-'+x);if(el)el.hidden=x!==v}
  if(CA.views[v])try{CA.views[v].render()}catch(e){console.error(e)}
@@ -1124,8 +1162,8 @@ CA.start=async function(){
  // An unfinished game from last time can be resumed.
  const L=store.live;if(L&&L.ucis&&L.ucis.length&&Date.now()-L.date<14*DAY)resumeOffer(L);
  setTimeout(()=>autoBackup('start'),4000)};
-function resumeOffer(L){const d=document.createElement('div');d.className='toast';d.innerHTML=`<span class="tf">${coachFace(C(),'happy')}</span><div><p>You have an unfinished game vs ${esc(L.who.name)} (${Math.ceil(L.ucis.length/2)} moves).</p><div class="row" style="margin-top:8px"><button class="btn sm go" data-r="1">Resume</button><button class="btn sm" data-r="0">Discard</button></div></div>`;
- document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;d.remove();
+function resumeOffer(L){const d=document.createElement('div');d.className='toast resume';const hide=()=>{d.hidden=location.hash.replace('#','')!==''&&location.hash!=='#home'};hide();addEventListener('hashchange',hide);d.innerHTML=`<span class="tf">${coachFace(C(),'happy')}</span><div><p>You have an unfinished game vs ${esc(L.who.name)} (${Math.ceil(L.ucis.length/2)} moves).</p><div class="row" style="margin-top:8px"><button class="btn sm go" data-r="1">Resume</button><button class="btn sm" data-r="0">Discard</button></div></div><button class="tclose" data-r="x" aria-label="Close">×</button>`;
+ document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;d.remove();if(b.dataset.r==='x')return;
   if(b.dataset.r==='1'){if(L.mode==='coach'){location.hash='coaches';$('#cpick').hidden=true;$('#cplay').hidden=false;coachGame.resume(L.who,L)}else{location.hash='bots';$('#bpick').hidden=true;$('#bplay').hidden=false;botGame.resume(BOTS.find(b=>b.id===L.who.id)||L.who,L)}}
   else{delete store.live;save()}})}
 }

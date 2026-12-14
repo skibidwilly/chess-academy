@@ -46,23 +46,31 @@ function createWindow() {
 
 // ---- Coach voice: Piper neural text-to-speech, kept running so the voice model loads only once ----
 const VENDOR = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor');
-let tts = null;
-function startPiper() {
-  const exe = path.join(VENDOR, 'piper', 'piper.exe'), model = path.join(VENDOR, 'voices', 'en_US-ryan-medium.onnx');
+// Each coach has their own voice: Sam is Ryan (calm, natural pace), Blitz is Joe (quicker and livelier).
+const VOICE_CFG = {
+  ryan: { file: 'en_US-ryan-medium.onnx', args: ['--length_scale', '1.0', '--noise_scale', '0.62', '--noise_w', '0.8', '--sentence_silence', '0.18'] },
+  joe: { file: 'en_US-joe-medium.onnx', args: ['--length_scale', '0.86', '--noise_scale', '0.75', '--noise_w', '0.9', '--sentence_silence', '0.12'] },
+};
+const ttsByVoice = {};
+function startPiper(voice) {
+  const cfg = VOICE_CFG[voice] || VOICE_CFG.ryan;
+  const exe = path.join(VENDOR, 'piper', 'piper.exe'), model = path.join(VENDOR, 'voices', cfg.file);
   if (!fs.existsSync(exe) || !fs.existsSync(model)) return null;
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-academy-voice-'));
-  const p = spawn(exe, ['--model', model, '--output_dir', outDir, '--length_scale', '1.0', '--noise_scale', '0.6', '--sentence_silence', '0.18'], { cwd: path.dirname(exe), windowsHide: true });
+  const p = spawn(exe, ['--model', model, '--output_dir', outDir, ...cfg.args], { cwd: path.dirname(exe), windowsHide: true });
   const waiters = []; let buf = '';
   p.stdout.on('data', d => { buf += d.toString(); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line && waiters.length) waiters.shift()(line); } });
   p.stderr.on('data', () => {});
-  p.on('exit', () => { tts = null; waiters.splice(0).forEach(w => w(null)); });
-  p.on('error', () => { tts = null; waiters.splice(0).forEach(w => w(null)); });
+  p.on('exit', () => { delete ttsByVoice[voice]; waiters.splice(0).forEach(w => w(null)); });
+  p.on('error', () => { delete ttsByVoice[voice]; waiters.splice(0).forEach(w => w(null)); });
   return { outDir, kill: () => p.kill(), say: text => new Promise(res => { waiters.push(res); p.stdin.write(text + '\n'); }) };
 }
-ipcMain.handle('tts:say', async (_e, text) => {
+ipcMain.handle('tts:say', async (_e, text, voice) => {
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 700);
+  voice = VOICE_CFG[voice] ? voice : 'ryan';
   if (!text) return null;
-  if (!tts) tts = startPiper();
+  if (!ttsByVoice[voice]) ttsByVoice[voice] = startPiper(voice);
+  const tts = ttsByVoice[voice];
   if (!tts) return null;
   const file = await tts.say(text);
   if (!file) return null;
@@ -124,7 +132,7 @@ ipcMain.handle('chesscom:get', async (_e, p) => {
 });
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), userData: app.getPath('userData'), backups: backupDir() }));
 
-app.on('will-quit', () => { if (tts) { tts.kill(); try { fs.rmSync(tts.outDir, { recursive: true, force: true }); } catch {} } });
+app.on('will-quit', () => { for (const t of Object.values(ttsByVoice)) { if (!t) continue; t.kill(); try { fs.rmSync(t.outDir, { recursive: true, force: true }); } catch {} } });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {

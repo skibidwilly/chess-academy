@@ -1,7 +1,7 @@
 {
   "name": "chess-academy",
   "productName": "Chess Academy",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Personal chess training app.",
   "main": "main.js",
   "private": true,
@@ -22,7 +22,8 @@
     "files": [
       "main.js",
       "preload.js",
-      "app/**/*"
+      "app/**/*",
+      "!app/voice/**"
     ],
     "directories": {
       "output": "dist",

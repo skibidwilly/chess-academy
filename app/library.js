@@ -52,7 +52,7 @@ function go(k){if(!R)return;k=Math.max(0,Math.min(R.pos.length-1,k));const prev=
  $('#lbPly').textContent=k===0?'Start position':`${Math.ceil(k/2)}${k%2?'.':'…'} ${R.sans[k-1]}`;
  const note=R.g.notes&&R.g.notes[k];$('#lbNote').hidden=!note;if(note)$('#lbNote').textContent=note;
  const rows=[];for(let i=0;i<R.sans.length;i+=2)rows.push(`<li><span>${i/2+1}.</span>${[i,i+1].map(j=>j<R.sans.length?`<button class="mv${R.ply===j+1?' on':''}${R.g.notes&&R.g.notes[j+1]?' key':''}" data-p="${j+1}">${R.sans[j]}</button>`:'<b></b>').join('')}</li>`);
- $('#lbMoves').innerHTML=rows.join('');const on=$('#lbMoves .on');if(on)on.scrollIntoView({block:'nearest'})}
+ $('#lbMoves').innerHTML=rows.join('');CA.scrollInside($('#lbMoves'),$('#lbMoves .on'))}
 $('#lbMoves').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b&&!(R&&R.guess))go(+b.dataset.p)});
 $('#lbFirst').onclick=()=>!R.guess&&go(0);$('#lbPrev').onclick=()=>!R.guess&&go(R.ply-1);$('#lbNext').onclick=()=>!R.guess&&go(R.ply+1);$('#lbLast').onclick=()=>!R.guess&&go(R.pos.length-1);
 $('#lbFlip').onclick=()=>{lb.flip=!lb.flip;go(R.ply)};

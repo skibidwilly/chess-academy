@@ -264,3 +264,16 @@ html.locked .shell,html.locked #intro,html.locked .mbar,html.locked .isheet{disp
 .cchoice:active{transform:scale(.97)}.cchoice.on{border-color:var(--acc);background:#f4faef}
 .cchoice .cmini{grid-row:1/3;width:44px;height:44px;border-radius:50%;overflow:hidden}.cchoice .cmini svg{width:44px;height:44px}
 .cchoice b{font-size:15px}.cchoice small{color:var(--mute);font-size:12px;line-height:1.2}
+
+/* ---------- 1.9: smoother on phones ---------- */
+html{-webkit-tap-highlight-color:transparent}
+button,a,.sq,.board,[data-i]{touch-action:manipulation}
+@media(max-width:700px){
+ /* blur behind bars is expensive to repaint while scrolling on phones: use solid colours */
+ .mbar,.gbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important}
+ .toast.resume{bottom:12px}
+}
+.toast.resume{padding-right:40px}
+.tclose{position:absolute;top:6px;right:8px;border:0;background:none;font-size:22px;line-height:1;color:var(--mute);cursor:pointer;padding:6px}
+.board{contain:layout}
+.ghost{will-change:transform}
