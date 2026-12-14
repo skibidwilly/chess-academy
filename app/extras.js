@@ -95,7 +95,7 @@ function tournament(){const S=tStore(),T=S.cur;
  if($('#xtDone'))$('#xtDone').onclick=()=>{const place=rows.findIndex(p=>p.me)+1,mine=[];T.rounds.forEach((r,i)=>r.forEach(([a,b])=>{if(a==='you'||b==='you'){const o=T.players.find(p=>p.id===(a==='you'?b:a)),x=T.results[i+'-'+a+'-'+b];mine.push([o.elo,a==='you'?x:1-x])}}));
   const avg=CA.mean(mine.map(m=>m[0])),sc=mine.reduce((t,m)=>t+m[1],0),tpr=Math.round(avg+400*(2*sc-mine.length)/mine.length);
   S.past.push({date:Date.now(),place,pts:sc,tpr});S.cur=null;CA.save();CA.burst($('#xBody'));tournament();CA.toast(`Tournament complete: place ${place} of 6, performance rating ${tpr}.`)};
- if($('#xtPlay'))$('#xtPlay').onclick=()=>{const e=engineFor(opp.elo);const who=Object.assign({id:'t-'+opp.id,name:opp.name,elo:opp.elo,lvl:'',bg:'#eef0f2',piece:'P',hello:`Good luck! (Tournament round ${T.round+1})`,cap:['Thanks!'],lost:['Hmm.'],check:['Check!'],win:['Good game!'],lose:['Well played, congratulations.'],tour:T.id},e);
+ if($('#xtPlay'))$('#xtPlay').onclick=()=>{const e=CA.eloEngine?CA.eloEngine(opp.elo):engineFor(opp.elo);const who=Object.assign({id:'t-'+opp.id,name:opp.name,elo:opp.elo,lvl:'',bg:'#eef0f2',piece:'P',hello:`Good luck! (Tournament round ${T.round+1})`,cap:['Thanks!'],lost:['Hmm.'],check:['Check!'],win:['Good game!'],lose:['Well played, congratulations.'],tour:T.id},e);
   CA.go('bots',()=>{$('#bpick').hidden=true;$('#bplay').hidden=false;$('#bplay').querySelector('.g-color').value=myPair[0]==='you'?'w':'b';CA.botGame.start(who)})}}
 CA.on('gameEnd',({g,score})=>{const S=tStore(),T=S.cur;if(!T||!g.who||g.who.tour!==T.id||T.round>=5)return;
  const pairs=T.rounds[T.round],res=(a,b,x)=>{T.results[T.round+'-'+a+'-'+b]=x;T.score[a]=(T.score[a]||0)+x;T.score[b]=(T.score[b]||0)+(1-x)};

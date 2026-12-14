@@ -322,6 +322,7 @@ function premoveDests(s,me){const t=Object.assign({},s,{turn:me,ep:-1});const ms
 
 function gameHTML(back){return`<button class="back"><span aria-hidden="true">←</span> ${back}</button>
 <div class="duo game"><div class="bwrap">
+ <div class="mtop"><span class="mt-face"></span><p class="mt-txt"></p></div>
  <div class="pbar"><span class="opp-av"></span><b class="opp-nm"></b><div class="capt top"></div></div>
  <div class="board"></div>
  <div class="pbar">${avatar(ME)}<b class="me-nm">You</b><div class="capt bot"></div></div></div>
@@ -330,7 +331,16 @@ function gameHTML(back){return`<button class="back"><span aria-hidden="true">←
   <h2 class="g-status">Your move</h2><p class="g-rated"></p><p class="msg g-msg" aria-live="polite"></p>
   <div class="set"><label class="field">You play<select class="g-color"><option value="w">White</option><option value="b">Black</option></select></label><label class="field">Board<select class="g-show"><option value="1">Show legal moves</option><option value="0">Hide legal moves</option></select></label></div>
   <div class="row"><button class="btn go g-new">New game</button><button class="btn g-undo">Take back</button><button class="btn g-hint">Hint</button><button class="btn g-review">Review game</button><button class="btn g-resign">Resign</button><button class="btn g-pgn">Save PGN</button></div>
-  <ol class="moves g-moves"></ol></aside></div>`}
+  <ol class="moves g-moves"></ol></aside></div>
+<nav class="gbar" aria-label="Game actions">
+ <button data-gb="opt"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Options</span></button>
+ <button data-gb="resign"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg><span>Resign</span></button>
+ <button data-gb="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
+ <button data-gb="undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+</nav>
+<div class="gopts" hidden><div class="gopts-box"><b>Options</b>
+ <button data-go="new">New game</button><button data-go="color">Switch colour (new game)</button><button data-go="dots">Legal-move dots on / off</button>
+ <button data-go="review">Review this game</button><button data-go="pgn">Save PGN</button><button data-go="back">Leave the game</button><button data-go="close" class="btn go">Close</button></div></div>`}
 
 function Game(root,cfg){
  root.innerHTML=gameHTML(cfg.back);
@@ -350,7 +360,8 @@ function Game(root,cfg){
  function pop(){g.hist.pop();g.sans.pop();g.ucis.pop();g.lasts.pop();g.cls.length=g.sans.length}
  function bubble(t,o={}){
   const expr=o.expr||'neutral',f=q('.sp-face');
-  if(expr!==faceExpr||o.redraw){f.innerHTML=cfg.face(g,expr);faceExpr=expr}
+  if(expr!==faceExpr||o.redraw){f.innerHTML=cfg.face(g,expr);q('.mt-face').innerHTML=f.innerHTML;faceExpr=expr}
+  const mt=q('.mt-txt');mt.textContent=t;mt.style.animation='none';mt.offsetHeight;mt.style.animation='';
   const p=q('.b-txt');p.textContent=t;p.style.animation='none';p.offsetHeight;p.style.animation='';
   q('.sp-chip').innerHTML=o.cls?`<span class="chip-c" style="color:${CLASSES[o.cls].col}">${rateIcon(o.cls)}${CLASSES[o.cls].label}</span>${o.ev!=null?`<span class="chip-e">${fmtEval(o.ev)}</span>`:''}`:'';
   if(cfg.voice)speak(t,f)}
@@ -400,6 +411,14 @@ function Game(root,cfg){
   const r=await SF.analyse(toFEN(s),{depth:12});if(cur()!==s)return;const ms=legal(s),m=ms.find(x=>uci(x)===r.best);if(!m)return;
   g.arrows=[{from:m.from,to:m.to}];draw();say(q('.g-msg'),`Stockfish suggests ${san(s,m,ms)}.`)};
  q('.g-resign').onclick=()=>{if(!g.sans.length||g.resigned||gstat())return;g.gen++;g.thinking=false;g.phase='';g.resigned=true;g.premove=null;liveSave();const rec=saveGame(g);harvestMistakes(rec);g.ratingRes=rateGame(g,0);draw();CA.emit('gameEnd',{g,rec,score:0,state:'resign'});autoBackup('game');cfg.onEnd&&cfg.onEnd(g,'resign',false,api)};
+ const gopts=q('.gopts');
+ root.querySelector('.gbar').onclick=e=>{const b=e.target.closest('[data-gb]');if(!b)return;const k=b.dataset.gb;
+  if(k==='opt'){gopts.hidden=false;return}({resign:'.g-resign',hint:'.g-hint',undo:'.g-undo'})[k]&&q(({resign:'.g-resign',hint:'.g-hint',undo:'.g-undo'})[k]).click()};
+ gopts.onclick=e=>{const b=e.target.closest('[data-go]');if(!b&&e.target!==gopts)return;gopts.hidden=true;if(!b)return;const k=b.dataset.go;
+  if(k==='new')q('.g-new').click();
+  if(k==='color'){const s=q('.g-color');s.value=s.value==='w'?'b':'w';s.dispatchEvent(new Event('change'))}
+  if(k==='dots'){const s=q('.g-show');s.value=s.value==='1'?'0':'1';s.dispatchEvent(new Event('change'))}
+  if(k==='review')q('.g-review').click();if(k==='pgn')q('.g-pgn').click();if(k==='back')q('.back').click()};
  q('.g-pgn').onclick=()=>{if(!g.ucis.length)return;exportPGN(api.pgn(),'chess-academy-game.pgn')};
  q('.g-review').onclick=()=>{const rec=saveGame(g);if(rec){g.gen++;openReview(rec)}};
  return api}
@@ -419,6 +438,23 @@ const botGame=Game($('#bplay'),{mode:'bot',back:'All bots',undoLine:'Taking it b
  onTurn:()=>{},
  onEnd:(g,st,youWin,api)=>api.bubble(st==='resign'?pick(g.who.win):st==='mate'?pick(youWin?g.who.lose:g.who.win):'A draw. Nobody wins this one.')});
 function botList(){$('#blist').innerHTML=BOTS.map((b,k)=>`<button class="bcard" style="--d:${k}" data-b="${k}">${avatar(b)}<div><h3>${b.name}</h3><div class="lvl" aria-label="Strength ${b.stars} of 5">${[1,2,3,4,5].map(n=>`<i class="${n<=b.stars?'f':''}"></i>`).join('')}</div><p><b class="belo">${b.elo}</b> · ${b.lvl}. ${b.bio}</p></div></button>`).join('')}
+// Choose-your-Elo bot. Engine settings follow the calibration matches (see AUDIT): weak levels use the
+// small engine with random slips, from about 1000 Stockfish's skill level rises with the chosen rating.
+function eloEngine(elo){
+ if(elo<500)return{d:1,noise:260,rand:.4};if(elo<650)return{d:1,noise:220,rand:.3};if(elo<850)return{d:2,noise:60};if(elo<1000)return{sf:{skill:1,ms:120}};
+ const P=[[1000,2],[1400,9],[1800,14],[2400,18],[3000,20]];let skill=20;
+ for(let i=0;i<P.length-1;i++){const[x0,y0]=P[i],[x1,y1]=P[i+1];if(elo<=x1){skill=Math.round(y0+(y1-y0)*(elo-x0)/(x1-x0));break}}
+ return{sf:{skill:Math.max(0,Math.min(20,skill)),ms:Math.round(150+Math.min(1,(elo-1000)/2000)*850)}}}
+const custom=document.createElement('div');custom.className='panel eloBot';
+custom.innerHTML=`<div class="eb-row"><span class="av" style="background:#eef4e8">${pc('N')}</span><div><h3>Choose your opponent</h3><p class="hint-t">Pick any rating from 250 to 3000. Games are rated at that level.</p></div></div>
+ <div class="eb-slide"><input type="range" id="ebElo" min="250" max="3000" step="50" value="${Math.round(((store.elo||{}).rating||800)/50)*50}" aria-label="Bot rating"><b id="ebVal"></b></div>
+ <p class="hint-t" id="ebDesc"></p><button class="btn go big" id="ebPlay">Play</button>`;
+$('#blist').before(custom);
+const ebDesc=e=>e<600?'Beginner: blunders pieces often.':e<900?'Novice: knows the basics, misses tactics.':e<1200?'Casual club player.':e<1600?'Solid club player.':e<2000?'Strong club player.':e<2400?'Expert / master level.':'Grandmaster strength and beyond.';
+const ebUpd=()=>{const e=+$('#ebElo').value;$('#ebVal').textContent=e;$('#ebDesc').textContent=ebDesc(e)};$('#ebElo').oninput=ebUpd;ebUpd();
+$('#ebPlay').onclick=()=>{const e=+$('#ebElo').value;const who=Object.assign({id:'custom',name:'Custom bot',elo:e,lvl:'',stars:Math.min(5,Math.max(1,Math.round(e/600))),bg:'#eef4e8',piece:'N',bio:'',
+  hello:`I'm playing at ${e}. Good luck!`,cap:['Got one.','Thanks for that.'],lost:['Hmm, nice.','Fair enough.'],check:['Check!'],win:['Checkmate. Good game!'],lose:['Well played, you beat me!']},eloEngine(e));
+ $('#bpick').hidden=true;$('#bplay').hidden=false;botGame.start(who)};
 $('#blist').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;$('#bpick').hidden=true;$('#bplay').hidden=false;botGame.start(BOTS[+b.dataset.b])});
 
 /* ---------- personal coach ---------- */
@@ -940,7 +976,7 @@ const CA=window.CA={views:{},handlers:{},
  $,save,sleep,pc,mini,say,esc,pick,signed,clean,Board,speak,stopSpeech,coachFace,C,burst,shake,toast,
  srsAdd,srsResult,srsDue,bump,T,ELO,BOTS,botGame,coachGame,openReview,setPMode,PZ,THEMES,weakThemes,phaseOf,phaseAcc,
  ENDGAMES,startEg,setDTab,analyseWhite,explain,harvestMistakes,saveGame,gamePGN,exportPGN,parsePGN,avatar,badgeHTML,
- dailyPlan,renderPlan,autoBackup,migrateStore,LEGEND,NAME,route:()=>route(),
+ dailyPlan,renderPlan,autoBackup,eloEngine,migrateStore,LEGEND,NAME,route:()=>route(),
  get storeProblem(){return storeProblem}};
 
 /* ---------- routing ---------- */
