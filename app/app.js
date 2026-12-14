@@ -38,7 +38,7 @@ function playLine(sans){let s=parseFEN(START);for(const t of sans){const ms=lega
 /* ---------- intro ---------- */
 {const w=$('.iword');const word='Chess Academy';
  w.innerHTML=[...word].map((c,i)=>`<span style="animation-delay:${1.05+i*.04}s">${c===' '?'&nbsp;':c}</span>`).join('');
- const intro=$('#intro');let gone=false;
+ const intro=$('#intro');let gone=false;if(matchMedia('(pointer:coarse)').matches)$('.iskip').textContent='Tap to skip';
  const leave=()=>{if(gone)return;gone=true;intro.classList.add('out');setTimeout(()=>intro.remove(),600)};
  intro.addEventListener('click',leave);addEventListener('keydown',leave,{once:true});
  setTimeout(leave,RM?300:3000)}
@@ -1072,6 +1072,12 @@ const CA=window.CA={views:{},handlers:{},
 /* ---------- routing ---------- */
 const BASE_VIEWS=['home','learn','openings','puzzles','drills','bots','coaches','analysis','progress'];
 const allViews=()=>BASE_VIEWS.concat(Object.keys(CA.views));
+// Open every new screen at the top. Sub-pages (a bot game, a lesson, a review) are swapped by toggling hidden,
+// so watch for a section inside a screen being shown and scroll up then too.
+const toTop=()=>{scrollTo({top:0,behavior:'instant'});document.scrollingElement&&(document.scrollingElement.scrollTop=0)};
+new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(t.hidden||!(t instanceof HTMLElement)||getComputedStyle(t).position==='fixed'||t.matches('.gopts,.gres,.msg,[aria-live]'))continue;
+ if(t.classList.contains('view')||(t.parentElement&&t.parentElement.classList.contains('view'))||(t.parentElement&&t.parentElement.parentElement&&t.parentElement.parentElement.classList.contains('view')&&t.tagName!=='P')){toTop();break}}})
+ .observe(document.querySelector('main')||document.body,{attributes:true,attributeFilter:['hidden'],subtree:true});
 function route(){const V=allViews(),v=V.includes(location.hash.slice(1))?location.hash.slice(1):'home';
  for(const x of V){const el=$('#v-'+x);if(el)el.hidden=x!==v}
  if(CA.views[v])try{CA.views[v].render()}catch(e){console.error(e)}
