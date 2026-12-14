@@ -9,7 +9,7 @@ const COACH_PRESETS={
  maya:{name:'Coach Maya',skin:2,hair:'long',hairColor:0,shirt:6,back:4,glasses:false,beard:false,tone:'encouraging'},
  otto:{name:'Coach Otto',skin:0,hair:'spiky',hairColor:4,shirt:1,back:1,glasses:true,beard:true,tone:'direct'},
  iris:{name:'Coach Iris',skin:3,hair:'curly',hairColor:0,shirt:3,back:3,glasses:false,beard:false,tone:'encouraging'},
- blitz:{voice:'joe',name:'Coach Blitz',skin:2,hair:'spiky',hairColor:5,shirt:3,back:3,glasses:false,beard:false,headset:true,tone:'hype'},
+ blitz:{voice:'bryce',name:'Coach Blitz',skin:2,hair:'spiky',hairColor:5,shirt:3,back:3,glasses:false,beard:false,headset:true,tone:'hype'},
  gus:{name:'Coach Gus',skin:4,hair:'bald',hairColor:6,shirt:5,back:5,glasses:true,beard:true,tone:'direct'}};
 
 const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))));return'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')};

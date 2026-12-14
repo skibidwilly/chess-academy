@@ -111,7 +111,7 @@ async function speak(text,host){
   else loadNeural(v)}
  if(id!==speakId)return;
  if(!('speechSynthesis' in window)){fallback();return}
- const u=new SpeechSynthesisUtterance(sayable(text));const sv=VOICE.v||bestSystemVoice();if(sv)u.voice=sv;u.rate=coachVoiceId()==='joe'?1.12:1.0;u.pitch=coachVoiceId()==='joe'?1.08:1;
+ const u=new SpeechSynthesisUtterance(sayable(text));const sv=VOICE.v||bestSystemVoice();if(sv)u.voice=sv;u.rate=coachVoiceId()==='bryce'?1.12:1.0;u.pitch=coachVoiceId()==='bryce'?1.08:1;
  u.onstart=()=>talk(host,true);u.onend=u.onerror=()=>talk(host,false);
  speechSynthesis.speak(u);talkTimer=setTimeout(()=>talk(host,false),Math.max(4000,text.length*90))}
 addEventListener('hashchange',stopSpeech);

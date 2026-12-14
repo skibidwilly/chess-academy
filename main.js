@@ -46,10 +46,10 @@ function createWindow() {
 
 // ---- Coach voice: Piper neural text-to-speech, kept running so the voice model loads only once ----
 const VENDOR = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'vendor');
-// Each coach has their own voice: Sam is Ryan (calm, natural pace), Blitz is Joe (quicker and livelier).
+// Each coach has their own voice: Sam is Ryan (calm, natural pace), Blitz is Bryce (quicker and livelier).
 const VOICE_CFG = {
   ryan: { file: 'en_US-ryan-medium.onnx', args: ['--length_scale', '1.0', '--noise_scale', '0.62', '--noise_w', '0.8', '--sentence_silence', '0.18'] },
-  joe: { file: 'en_US-joe-medium.onnx', args: ['--length_scale', '0.86', '--noise_scale', '0.75', '--noise_w', '0.9', '--sentence_silence', '0.12'] },
+  bryce: { file: 'en_US-bryce-medium.onnx', args: ['--length_scale', '0.86', '--noise_scale', '0.75', '--noise_w', '0.9', '--sentence_silence', '0.12'] },
 };
 const ttsByVoice = {};
 function startPiper(voice) {

@@ -10,7 +10,7 @@ const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/';
 // Each coach's voice. lengthScale < 1 speaks faster; a little more noise makes the delivery livelier.
 const VOICES = {
   ryan: { path: 'ryan/medium/en_US-ryan-medium', lengthScale: 1.0, noiseScale: 0.667, noiseW: 0.8 },
-  joe: { path: 'joe/medium/en_US-joe-medium', lengthScale: 0.86, noiseScale: 0.75, noiseW: 0.9 },
+  bryce: { path: 'bryce/medium/en_US-bryce-medium', lengthScale: 0.86, noiseScale: 0.75, noiseW: 0.9 },
 };
 ort.env.wasm.wasmPaths = BASE;
 ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
