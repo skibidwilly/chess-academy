@@ -9,6 +9,7 @@ const COACH_PRESETS={
  maya:{name:'Coach Maya',skin:2,hair:'long',hairColor:0,shirt:6,back:4,glasses:false,beard:false,tone:'encouraging'},
  otto:{name:'Coach Otto',skin:0,hair:'spiky',hairColor:4,shirt:1,back:1,glasses:true,beard:true,tone:'direct'},
  iris:{name:'Coach Iris',skin:3,hair:'curly',hairColor:0,shirt:3,back:3,glasses:false,beard:false,tone:'encouraging'},
+ blitz:{name:'Coach Blitz',skin:2,hair:'spiky',hairColor:5,shirt:3,back:3,glasses:false,beard:false,headset:true,tone:'hype'},
  gus:{name:'Coach Gus',skin:4,hair:'bald',hairColor:6,shirt:5,back:5,glasses:true,beard:true,tone:'direct'}};
 
 const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))));return'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')};
@@ -38,6 +39,10 @@ function coachFace(c,expr='neutral'){
   :`<g class="eyes"><ellipse cx="80" cy="93" rx="${expr==='shocked'?8:6.5}" ry="${expr==='shocked'?9:7.5}" fill="#fff"/><ellipse cx="120" cy="93" rx="${expr==='shocked'?8:6.5}" ry="${expr==='shocked'?9:7.5}" fill="#fff"/><circle cx="${expr==='think'?83:80}" cy="${expr==='think'?90:94}" r="4.2" fill="#2a1d17"/><circle cx="${expr==='think'?123:120}" cy="${expr==='think'?90:94}" r="4.2" fill="#2a1d17"/><circle cx="${expr==='think'?84.5:81.5}" cy="${expr==='think'?88.5:92.5}" r="1.4" fill="#fff"/><circle cx="${expr==='think'?124.5:121.5}" cy="${expr==='think'?88.5:92.5}" r="1.4" fill="#fff"/></g>`;
  const glasses=c.glasses?`<g fill="rgba(255,255,255,.25)" stroke="#2a2a2a" stroke-width="3.5"><rect x="65" y="81" width="30" height="24" rx="9"/><rect x="105" y="81" width="30" height="24" rx="9"/></g><path d="M95 91h10M65 89l-9-3M135 89l9-3" stroke="#2a2a2a" stroke-width="3.5" stroke-linecap="round"/>`:'';
  const beard=c.beard?`<path d="M56 104c2 34 22 52 44 52s42-18 44-52c-6 10-14 16-20 16-6-8-14-10-24-10s-18 2-24 10c-6 0-14-6-20-16z" fill="${hair}"/><path d="M86 128 q14 8 28 0" fill="none" stroke="${shade(hair,.6)}" stroke-width="4" stroke-linecap="round"/>`:'';
+ const headset=c.headset?`<g><path d="M48 96 C48 30 152 30 152 96" fill="none" stroke="#1d1f24" stroke-width="9" stroke-linecap="round"/>
+  <rect x="38" y="84" width="20" height="32" rx="9" fill="#1d1f24"/><rect x="142" y="84" width="20" height="32" rx="9" fill="#1d1f24"/>
+  <rect x="42" y="90" width="7" height="20" rx="3" fill="#7c3aed"/><rect x="151" y="90" width="7" height="20" rx="3" fill="#7c3aed"/>
+  <path d="M50 112 q4 22 34 24" fill="none" stroke="#1d1f24" stroke-width="4" stroke-linecap="round"/><circle cx="86" cy="136" r="5" fill="#1d1f24"/></g>`:'';
  const cheeks=expr==='happy'||expr==='excited'?`<ellipse cx="68" cy="112" rx="9" ry="5" fill="#ff8a8a" opacity=".35"/><ellipse cx="132" cy="112" rx="9" ry="5" fill="#ff8a8a" opacity=".35"/>`:'';
  const sweat=expr==='worried'||expr==='shocked'?`<path d="M150 66 q6 10 0 14 q-6-4 0-14z" fill="#8ec5ff"/>`:'';
  const thinkHand=expr==='think'?`<g><path d="M118 150 q4-18 16-20 q10 0 8 12 l-6 14z" fill="${skin}" stroke="${skinD}" stroke-width="2"/></g>`:'';
@@ -50,7 +55,7 @@ function coachFace(c,expr='neutral'){
  <ellipse cx="100" cy="94" rx="47" ry="53" fill="${skin}"/>
  ${frontHair}${beard}${cheeks}
  <path d="${E.bl}" fill="none" stroke="${shade(hair,.9)}" stroke-width="5" stroke-linecap="round"/><path d="${E.br}" fill="none" stroke="${shade(hair,.9)}" stroke-width="5" stroke-linecap="round"/>
- ${eyes}${glasses}
+ ${eyes}${glasses}${headset}
  <path d="M100 98 q-6 14 0 16" fill="none" stroke="${skinD}" stroke-width="3.5" stroke-linecap="round"/>
  <g class="mouth">${mouth}</g>${sweat}${thinkHand}</g></svg>`}
 

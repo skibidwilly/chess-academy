@@ -480,7 +480,7 @@ function Game(root,cfg){
  q('.g-undo').onclick=()=>{if(!g.sans.length||g.resigned||g.flag)return;if(!g.rated&&!human())g.unrated=g.unrated||'take back';g.gen++;g.premoves=[];g.thinking=false;g.phase='';g.endState=null;q('.gres').hidden=true;pop();
   if(!human())while(g.hist.length>1&&cur().turn!==g.me)pop();
   if(g.clock){g.clock.run=g.ucis.length?cur().turn:null;g.clock.t0=performance.now()}
-  g.anim=null;g.badge=null;g.arrows=null;after();if(!human())bubble(cfg.undoLine||'Okay, try that again.',{expr:'neutral'})};
+  g.anim=null;g.badge=null;g.arrows=null;after();if(!human())bubble((typeof cfg.undoLine==='function'?cfg.undoLine():cfg.undoLine)||'Okay, try that again.',{expr:'neutral'})};
  q('.g-hint').onclick=async()=>{const s=cur();if(human()||g.thinking||g.resigned||gstat()||s.turn!==g.me)return;if(!g.rated)g.unrated=g.unrated||'hint';
   const r=await SF.analyse(toFEN(s),{depth:12});if(cur()!==s)return;const ms=legal(s),m=ms.find(x=>uci(x)===r.best);if(!m)return;
   g.arrows=[{from:m.from,to:m.to}];draw();say(q('.g-msg'),`Stockfish suggests ${san(s,m,ms)}.`)};
@@ -549,8 +549,23 @@ $('#blist').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if
 
 /* ---------- personal coach ---------- */
 // One fixed coach.
-const COACH=Object.assign({},COACH_PRESETS.sam,{name:'Coach Sam',tone:'encouraging'});
-const C=()=>COACH;
+const COACHES={sam:Object.assign({},COACH_PRESETS.sam,{name:'Coach Sam',tone:'encouraging'}),blitz:Object.assign({},COACH_PRESETS.blitz)};
+const C=()=>COACHES[store.coachId]||COACHES.sam;
+const HYPE=()=>C().tone==='hype';
+// Coach Blitz: an original, high-energy streamer-style coach.
+function hypeLine(cls,x){const{bestSan,reply,lost,mateIn,you,them,your}=x;
+ switch(cls){
+  case'brilliant':return pick(['NO WAY. You just sacrificed material and it WORKS. That is a brilliant move, I am losing my mind!','Hold on, hold on. Did you just find a brilliant sac?! Clip it. Clip that right now!','BRILLIANT! The engine is screaming and so am I!']);
+  case'great':return pick(['Ohhh, GREAT move! That was the only one, and you found it like it was nothing!','Only move, and you played it instantly. Respect. Huge respect.']);
+  case'best':return pick(['Best move! Engine-approved, no notes!','That is the move. Clean. Absolutely clean.','Top engine move. You are cooking right now!','Yes yes YES. Best move, keep the pressure on!','Easy. Best move. Next!']);
+  case'excellent':return pick(['Excellent! Basically perfect, I will allow it.','Super clean move. Love to see it.','Very strong. You are locked in today!']);
+  case'good':return `Solid, solid.${bestSan?` But ${bestSan} was spicier, just saying.`:''}`;
+  case'book':return pick(['Book move! You know your theory, I see you.','Straight out of the opening books. We love prep!','Theory! Somebody has been studying.']);
+  case'inaccuracy':return `Eh, slightly inaccurate.${bestSan?` ${bestSan} was the cleaner move.`:''} Nothing serious, stay focused!`;
+  case'mistake':return `Ooof. That is a mistake.${reply?` Now ${them} can play ${reply.san}${lost?` and grab ${your} ${lost}`:''}.`:''}${bestSan?` ${bestSan} was right there!`:''} Shake it off!`;
+  case'miss':return `Wait, WAIT. They just blundered and you missed it!${bestSan?` ${bestSan} punishes that!`:''} Always check what they left hanging!`;
+  case'blunder':return `OH NO. That is a BLUNDER!${mateIn?` That allows mate in ${mateIn}!`:lost?` ${reply.san} wins ${your} ${lost}!`:reply?` Look out for ${reply.san}!`:''}${bestSan?` ${bestSan} was the move.`:''}${you?' Hit Undo, nobody saw that. Okay, everybody saw that.':''}`}
+ return''}
 const OPP=[{name:'Sparring partner',lvl:'Gentle',elo:600,sf:{skill:0,ms:100}},{name:'Sparring partner',lvl:'Medium',elo:1000,sf:{skill:4,ms:200}},{name:'Sparring partner',lvl:'Strong',elo:1400,sf:{skill:9,ms:350}}];
 
 // What the coach says about one move. subject: 'you' in a live game, or a player's name in a review.
@@ -562,6 +577,8 @@ function explain(r,prev,m,before,afterRes,n,subject){
  const mateIn=afterRes&&afterRes.lines[0]&&afterRes.lines[0].mate>0?afterRes.lines[0].mate:0;
  const them=you?'your opponent':'the other side',your=you?'your':'their',You=you?'You':subject;
  const lost=reply&&reply.m.cap?NAME[reply.m.cap.toLowerCase()]:null;
+ if(HYPE()&&status(n)!=='mate'){const H=hypeLine(r.cls,{bestSan,reply,lost,mateIn,you,them,your});if(H)return H}
+ if(HYPE()&&status(n)==='mate')return you?pick(['CHECKMATE! GG! What a game, what a finish!','It is OVER! Checkmate! Somebody call the highlight reel!']):'And that is checkmate. GG.';
  if(status(n)==='mate')return you?pick(['Checkmate! What a finish. I knew you had it in you!','And that\'s checkmate! Beautiful work.','Checkmate! Go on, take a bow.']):'And that\'s checkmate.';
  switch(r.cls){
   case'brilliant':return pick([`Whoa, brilliant! ${You} gave up material on purpose, and it works perfectly.`,`Now that's brilliant! A real sacrifice, and Stockfish loves it.`,`Oh, I like that a lot. A brilliant sacrifice!`]);
@@ -579,13 +596,13 @@ function explain(r,prev,m,before,afterRes,n,subject){
 async function analyseWhite(s,mpv){const r=await SF.analyse(toFEN(s),{depth:12,multipv:mpv||1});
  return{res:r,eval:lineToWhite(r.lines[0],s.turn),best:r.best,second:r.lines[1]?lineToWhite(r.lines[1],s.turn):null}}
 
-const coachGame=Game($('#cplay'),{mode:'coach',voice:true,back:'Coach',undoLine:'Sure, let\'s rewind. Take another look at the position.',onBack:()=>{$('#cplay').hidden=true;$('#cpick').hidden=false;renderCoach()},
+const coachGame=Game($('#cplay'),{mode:'coach',voice:true,back:'Coach',undoLine:()=>HYPE()?'Undo! Fine, we pretend that never happened. Go again.':'Sure, let\'s rewind. Take another look at the position.',onBack:()=>{$('#cplay').hidden=true;$('#cpick').hidden=false;renderCoach()},
  face:(g,expr)=>coachFace(C(),expr),
  speakerName:()=>C().name,reviewer:()=>C().name,
- hello:()=>pick(["Hey! Great to see you. I'll be watching every move and telling you how it went. Let's start by grabbing the centre. Your move!","Hi there! Ready for a good game? I'll rate each of your moves as we go. Have fun with it!","Welcome back! Let's play. Remember: centre, develop, castle. I'm right here if you need me."]),
+ hello:()=>HYPE()?pick(["What is UP! Coach Blitz here. Every move gets rated live, so let's see what you've got. Your move!","Okay okay okay, we are LIVE. I'm rating every single move. No pressure. Well, a little pressure. Go!","Welcome in! Let's play some fast, clean chess. Grab the centre and let's go!"]):pick(["Hey! Great to see you. I'll be watching every move and telling you how it went. Let's start by grabbing the centre. Your move!","Hi there! Ready for a good game? I'll rate each of your moves as we go. Have fun with it!","Welcome back! Let's play. Remember: centre, develop, castle. I'm right here if you need me."]),
  onTurn:(g)=>{const s=g.hist[g.hist.length-1];g.pre={fen:toFEN(s),p:analyseWhite(s,2)}},
  onUser:async(g,prev,m,gen,api)=>{
-  api.bubble(pick(['Hmm, let me see…','Let me take a look…','Ooh, interesting…']),{expr:'think'});
+  api.bubble(HYPE()?pick(['Hmm, hmm, hmm…','Let me see, let me see…','Ooh, what is this?','Okay, interesting…']):pick(['Hmm, let me see…','Let me take a look…','Ooh, interesting…']),{expr:'think'});
   const before=g.pre&&g.pre.fen===toFEN(prev)?await g.pre.p:await analyseWhite(prev,2);
   const n=g.hist[g.hist.length-1],term=terminalWhite(n);let afterRes=null,after;
   if(term!=null)after=term;else{afterRes=await SF.analyse(toFEN(n),{depth:12});after=lineToWhite(afterRes.lines[0],n.turn)}
@@ -596,14 +613,17 @@ const coachGame=Game($('#cplay'),{mode:'coach',voice:true,back:'Coach',undoLine:
   const dg=diagnose(prev,m,r.cls,{best:before.best,beforeRes:before.res,afterRes,evalBefore:before.eval,evalAfter:after});g.cats=g.cats||[];g.cats[g.sans.length-1]=dg&&dg.cat;
   api.bubble(explain(r,prev,m,before,afterRes,n,'you')+(dg?` (${dg.label}: ${dg.why})`:''),{expr:EXPR_FOR[r.cls],cls:r.cls,ev:g.me==='w'?after:-after});
   api.draw();await sleep(RM?150:['mistake','blunder'].includes(r.cls)?1400:700)},
- onEnd:(g,st,youWin,api)=>api.bubble((g.ratingRes?(g.ratingRes.diff>=0?`Your rating went up ${g.ratingRes.diff} points! `:`Your rating dipped ${-g.ratingRes.diff} points, that's okay. `):'')+(st==='timeout'?(youWin?'You won on time! Press Review game and we will go through it.':'Your clock ran out. Next time, spend less time on easy moves. Press Review game to look back.'):st==='resign'?'No shame in resigning. Want to review it together? Press Review game.':st==='mate'?(youWin?'You won! Press Review game and we\'ll go through it together.':'You got checkmated. Press Review game and we\'ll find where it turned.'):'A draw. Press Review game to see the turning points.'),{expr:youWin?'excited':st==='mate'||st==='resign'?'worried':'neutral'})});
+ onEnd:(g,st,youWin,api)=>HYPE()?api.bubble((g.ratingRes?(g.ratingRes.diff>=0?`Plus ${g.ratingRes.diff} rating! `:`Minus ${-g.ratingRes.diff}, we bounce back. `):'')+(youWin?'GG! You WON! Hit Review game and let\'s watch the highlights.':st==='resign'?'Resigned? Respect, sometimes you gotta. Review game, let\'s find the moment.':st==='timeout'?'Flagged! The clock got you. Review game and let\'s see where the time went.':st==='mate'?'Checkmated! It happens to everyone. Review game, we learn from this one.':'A draw! Not bad. Review game to see who missed what.'),{expr:youWin?'excited':'worried'}):api.bubble((g.ratingRes?(g.ratingRes.diff>=0?`Your rating went up ${g.ratingRes.diff} points! `:`Your rating dipped ${-g.ratingRes.diff} points, that's okay. `):'')+(st==='timeout'?(youWin?'You won on time! Press Review game and we will go through it.':'Your clock ran out. Next time, spend less time on easy moves. Press Review game to look back.'):st==='resign'?'No shame in resigning. Want to review it together? Press Review game.':st==='mate'?(youWin?'You won! Press Review game and we\'ll go through it together.':'You got checkmated. Press Review game and we\'ll find where it turned.'):'A draw. Press Review game to see the turning points.'),{expr:youWin?'excited':st==='mate'||st==='resign'?'worried':'neutral'})});
 
 const LEGEND={brilliant:'A sacrifice that works.',great:'The only good move in the position.',best:"Stockfish's top choice.",excellent:'Almost as good as the best move.',good:'Decent, but there was better.',book:'A known opening move.',inaccuracy:'A small slip.',mistake:'Gives away part of your advantage.',miss:'You missed the chance to punish a mistake.',blunder:'A serious error that loses material or the game.'};
 function renderCoach(){
  $('#cface').innerHTML=coachFace(C(),'happy');$('#cname').textContent=C().name;
- $('#cintro').textContent="Hey, I'm Sam! Play a game with me and I'll tell you how every move went, from Brilliant to Blunder, and help you get better.";
+ $('#cpickc').innerHTML=Object.entries(COACHES).map(([k,c])=>`<button class="cchoice${(store.coachId||'sam')===k?' on':''}" data-coach="${k}"><span class="cmini">${coachFace(c,'happy')}</span><b>${c.name}</b><small>${c.tone==='hype'?'Hype streamer energy':'Calm and patient'}</small></button>`).join('');
+ $('#csay').textContent=`Say something, ${C().name.replace('Coach ','')}`;
+ $('#cintro').textContent=HYPE()?"Yo! Coach Blitz here. Play me a game and I'll react to every single move, live. Brilliant? I'll lose it. Blunder? I'll let you know.":"Hey, I'm Sam! Play a game with me and I'll tell you how every move went, from Brilliant to Blunder, and help you get better.";
  $('#clegend').innerHTML=CLASS_ORDER.map(c=>`<li><span class="mb">${rateIcon(c)}</span><b>${CLASSES[c].label}</b><span>${LEGEND[c]}</span></li>`).join('')}
-$('#csay').onclick=()=>{const t=pick(["Hi! I'm Coach Sam. Ready to play some chess?","Remember: take the centre, develop your pieces and castle early.","Before every move, check what your opponent is threatening."]);$('#cintro').textContent=t;speak(t,$('#cface'))};
+$('#cpickc').onclick=e=>{const b=e.target.closest('[data-coach]');if(!b)return;store.coachId=b.dataset.coach;save();renderCoach();const t=HYPE()?'Let\'s GO! Coach Blitz is in the building!':'Hi again! Sam here, ready when you are.';$('#cintro').textContent=t;speak(t,$('#cface'))};
+$('#csay').onclick=()=>{const t=HYPE()?pick(["Chat, we are SO back. Let's play!","Rule one: check every capture. Rule two: check it again!","Hanging pieces are free pieces. Don't give them away!","Speed is nice. Not blundering is nicer."]):pick(["Hi! I'm Coach Sam. Ready to play some chess?","Remember: take the centre, develop your pieces and castle early.","Before every move, check what your opponent is threatening."]);$('#cintro').textContent=t;speak(t,$('#cface'))};
 $('#cstart').onclick=()=>{const o=OPP[+$('#copp').value];coachGame.g.me=$('#ccol').value;
  $('#cplay').querySelector('.g-color').value=$('#ccol').value;
  $('#cpick').hidden=true;$('#cplay').hidden=false;
