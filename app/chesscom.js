@@ -36,8 +36,14 @@ CA.addView({id:'chesscom',group:'improve',label:'Chess.com',after:'intelligence'
     </div>
    </div>
   </div>
-  <div id="ccReport"></div>`,
- render(){const c=cc();$('#ccUser').value=c.user||'';profile();report();
+  <div class="panel ccplay"><h3>Play on Chess.com</h3>
+   <p class="hint-t">Chess.com only lets its own app and website play games, so these buttons open Chess.com. Your games come back here when you press Check for new games.</p>
+   <div class="row"><a class="btn go" href="https://www.chess.com/play/online" target="_blank" rel="noopener">Play online</a><a class="btn" href="https://www.chess.com/play/online/friends" target="_blank" rel="noopener">Play a friend</a><a class="btn" href="https://www.chess.com/puzzles" target="_blank" rel="noopener">Puzzles</a></div>
+   <div class="lineinp" style="margin-top:10px"><input id="ccFriend" placeholder="Friend's Chess.com username" autocomplete="off" maxlength="40" aria-label="Friend's Chess.com username"><button class="btn" id="ccChallenge">Challenge</button></div>
+   <p class="hint-t">Want to play a friend on the same phone instead? Bots → Play a friend.</p></div>
+  <div id="ccReport"></div>
+  <div class="panel" id="ccGames" style="margin-top:18px" hidden></div>`,
+ render(){const c=cc();$('#ccUser').value=c.user||'';profile();report();games();
   if(!RUN)CA.samSay('ccSam',c.user?`Connected as ${c.user}. ${analysedGames().length?'Your report and plan are below.':'Import your games and I\'ll get to work.'}`:'Type your Chess.com username and press Connect. I\'ll look at how you really play.',c.user?'happy':'neutral')}});
 
 /* ---------- connect ---------- */
@@ -69,6 +75,27 @@ function convert(j,user){const me=j.white.username.toLowerCase()===user?'w':'b',
  const score=mine.result==='win'?1:DRAWS.includes(mine.result)?.5:0,how=score===1?opp.result:score===0?mine.result:mine.result;
  return{id:hashId(j.url||j.pgn.slice(0,200)),date:(j.end_time||0)*1000,white:j.white.username,black:j.black.username,me,result:score===1?(me==='w'?'1-0':'0-1'):score===0?(me==='w'?'0-1':'1-0'):'1/2-1/2',
   ucis:r.ucis,mode:'chesscom',src:'chesscom',ccUser:user,url:j.url,tc:j.time_class,timeControl:j.time_control,rated:!!j.rated,opening:family(j.pgn),myElo:mine.rating,oppElo:opp.rating,score,term:how,ended:true}}
+$('#ccChallenge').onclick=()=>{const u=$('#ccFriend').value.trim();if(!/^[A-Za-z0-9_-]{2,40}$/.test(u))return CA.say($('#ccMsg'),'Type your friend\'s Chess.com username first.','bad');
+ window.open('https://www.chess.com/play/online/new?opponent='+encodeURIComponent(u),'_blank','noopener')};
+/* ---------- every imported game, each one can be reviewed ---------- */
+let GF={res:'all',tc:'all',n:30};
+const RES_TXT={1:'Won',0.5:'Draw',0:'Lost'};
+function games(){const el=$('#ccGames');const all=importedGames().slice().sort((x,y)=>y.date-x.date);el.hidden=!all.length;if(!all.length)return;
+ const gm=new Map((CA.store.gm||[]).map(x=>[x.id,x]));
+ const list=all.filter(g=>(GF.res==='all'||String(g.score)===GF.res)&&(GF.tc==='all'||g.tc===GF.tc));
+ const tcs=[...new Set(all.map(g=>g.tc))];
+ const chip=(k,v,t)=>`<button class="btn sm${GF[k]===v?' on':''}" data-f="${k}" data-v="${v}">${t}</button>`;
+ el.innerHTML=`<h3>Your Chess.com games</h3><p class="hint-t">Tap a game to replay it with Stockfish: every move rated, the best move shown, and Sam's explanation.</p>
+  <div class="row ccfilt">${chip('res','all','All')}${chip('res','1','Wins')}${chip('res','0','Losses')}${chip('res','0.5','Draws')}<span style="width:8px"></span>${chip('tc','all','Any speed')}${tcs.map(t=>chip('tc',t,t[0].toUpperCase()+t.slice(1))).join('')}</div>
+  <div class="cclist">${list.slice(0,GF.n).map(g=>{const x=gm.get(g.id),opp=g.me==='w'?g.black:g.white,acc=x&&x.n?(x.accSum/x.n).toFixed(1):null,bl=x?(x.cls.blunder||0):null;
+   return`<div class="ccg r${String(g.score).replace('.','')}" data-id="${g.id}"><span class="ccr">${RES_TXT[g.score]}</span>
+    <div class="ccm"><b>vs ${esc(opp)} <small>${g.oppElo||''}</small></b><span>${esc(g.opening||'')} · ${esc(g.tc||'')} · ${CA.fmtDate(g.date)}</span></div>
+    <div class="cca">${acc?`<b>${acc}%</b><span>${bl} blunder${bl===1?'':'s'}</span>`:'<span>not checked yet</span>'}</div>
+    <div class="ccb"><button class="btn sm go" data-rev="${g.id}">Review</button>${g.url?`<a class="btn sm" href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="Open on Chess.com">↗</a>`:''}</div></div>`}).join('')||'<p class="empty">No games match.</p>'}</div>
+  ${list.length>GF.n?'<button class="btn" id="ccMore" style="margin-top:10px">Show more</button>':''}`;
+ el.onclick=e=>{const fb=e.target.closest('[data-f]');if(fb){GF[fb.dataset.f]=fb.dataset.v;GF.n=30;games();return}
+  if(e.target.closest('#ccMore')){GF.n+=30;games();return}if(e.target.closest('a'))return;
+  const row=e.target.closest('[data-id]');if(!row)return;const g=all.find(x=>String(x.id)===row.dataset.id);if(g)CA.openReview(g)}}
 $('#ccRun').onclick=()=>run(false);$('#ccUpdate').onclick=()=>run(true);
 $('#ccStop').onclick=()=>{if(RUN)RUN.stop=true};
 async function run(onlyNew){const c=cc();if(!c.user||RUN)return;
@@ -135,7 +162,7 @@ function report(){const R=$('#ccReport'),S=stats();if(!S.imp.length){R.innerHTML
  R.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>CA.intelAct(b.dataset.act));
  const byTc={};for(const g of S.imp.slice().sort((a,b)=>a.date-b.date))(byTc[g.tc]=byTc[g.tc]||[]).push(g.myElo);
  const cols={rapid:'#5f9b3c',blitz:'#e58f2a',bullet:'#ca3431',daily:'#749bbf'},len=Math.max(0,...Object.values(byTc).map(a=>a.length));
- CA.lineChart($('#ccRating'),Object.entries(byTc).map(([k,v])=>({name:k,color:cols[k]||'#888',points:v.concat(Array(len-v.length).fill(null))})),{empty:'Import games to see your rating'});
+ games();CA.lineChart($('#ccRating'),Object.entries(byTc).map(([k,v])=>({name:k,color:cols[k]||'#888',points:v.concat(Array(len-v.length).fill(null))})),{empty:'Import games to see your rating'});
  plan()}
 function summaryLine(){const S=stats(),f=CA.intel.findings(S.an.slice(-40)).filter(x=>!x.key.startsWith('th-'));
  return`I've checked ${S.an.length} of your games. Your average accuracy is ${S.acc==null?'unknown':S.acc.toFixed(1)+' percent'}, with ${S.bl==null?'no':S.bl.toFixed(1)} blunders per game. ${f[0]?f[0].text:'No single weakness stands out.'} I've made you a four-week plan below.`}

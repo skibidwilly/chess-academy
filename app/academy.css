@@ -164,3 +164,59 @@ html.locked .shell,html.locked #intro,html.locked .mbar,html.locked .isheet{disp
 @media(max-width:700px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
 /* the screen fade-in must not leave a transform behind (it would trap fixed bars inside the section) */
 .view:not([hidden]){animation-fill-mode:backwards!important}
+
+/* ---------- 1.6: clocks, result card, capture fade, time picker, phone-fit game ---------- */
+.clk{margin-left:auto;font:800 20px/1 'DM Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:8px 12px;border-radius:10px;background:#e9ece5;color:#7a847b;min-width:78px;text-align:right;transition:background .2s,color .2s}
+.clk.on{background:#2f3a31;color:#fff}.clk.on.low{background:#c8402f;animation:clkPulse 1s infinite}
+@keyframes clkPulse{50%{opacity:.75}}
+.pbar .capt{flex:1;min-width:0}
+.capfx{position:absolute;width:12.5%;height:12.5%;pointer-events:none;z-index:5}.capfx svg,.capfx img{width:100%;height:100%}
+.sq.chk{animation:chkPulse 1.2s ease-in-out 2}
+@keyframes chkPulse{50%{filter:brightness(1.25)}}
+.gres:not([hidden]){display:grid;position:fixed;inset:0;z-index:72;background:rgba(20,26,21,.35);place-items:center;padding:20px;animation:fadeIn .25s}
+.gres-box{background:#fff;border-radius:22px;padding:26px 22px 20px;width:min(360px,100%);text-align:center;box-shadow:0 30px 60px -20px rgba(0,0,0,.4);animation:popIn .35s cubic-bezier(.2,.9,.3,1.2)}
+.gres-k{margin:0;font-weight:800;color:var(--accd);text-transform:uppercase;letter-spacing:.08em;font-size:13px}
+.gres-t{margin:6px 0 4px;font:800 26px/1.15 Syne,sans-serif}.gres-s{margin:0 0 16px;color:var(--mute)}
+.gres-b{display:grid;gap:8px}.gres-b .btn{justify-content:center}
+@keyframes popIn{from{opacity:0;transform:scale(.85) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}}
+.tcpick{margin-bottom:14px}.tcpick .row{flex-wrap:wrap;gap:6px;margin-top:6px}
+.tcpick .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.mt-body{flex:1;display:grid;gap:4px;min-width:0}.mt-chip:empty{display:none}.mt-chip{font-size:13px;font-weight:800;display:flex;gap:8px;align-items:center}
+.mt-chip .chip-c{display:inline-flex;gap:4px;align-items:center}.mt-chip svg{width:18px;height:18px}
+@media(max-width:700px){
+ /* remove the status panel under the board; results show as a card instead */
+ .duo.game>.panel{display:none!important}
+ .showmoves .duo.game>.panel{display:block!important;padding:10px 12px}
+ .showmoves .duo.game>.panel>*:not(.g-moves){display:none!important}
+ .duo.game{display:block}
+ .duo.game .bwrap{margin:0 -12px;max-width:none}
+ .duo.game .board{border-radius:0;width:min(100vw,calc(100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));min-width:min(100vw,300px);margin:0 auto}
+ .duo.game .pbar,.duo.game .mtop{padding:0 12px}
+ .duo.game .pbar{min-height:44px}
+ .mt-txt{margin:0}
+ .clk{font-size:18px;padding:7px 10px;min-width:70px}
+ .gbar{padding-bottom:env(safe-area-inset-bottom)}
+ .gres:not([hidden]){align-items:end;padding:0}
+ .gres-box{width:100%;border-radius:22px 22px 0 0;padding-bottom:max(20px,env(safe-area-inset-bottom));animation:sheetIn .3s cubic-bezier(.2,.8,.2,1)}
+}
+@media(max-width:360px){.mt-face,.mt-face .av,.mt-face .face{width:46px!important;height:46px!important}.mt-txt{font-size:14px}.gbar button{font-size:12px}}
+/* phone on its side: board left, bubble and bar right */
+@media(max-height:500px) and (orientation:landscape) and (max-width:1000px){
+ .duo.game{display:grid!important;grid-template-columns:auto 1fr;gap:12px}
+ .duo.game .board{width:calc(100dvh - 110px)!important}
+ .duo.game>.panel{display:block!important}.duo.game>.panel .set,.duo.game>.panel .speaker{display:none}
+ .gbar{position:static!important}
+}
+/* Chess.com game list (1.6) */
+.ccplay{margin-top:18px}.ccplay .row a.btn{text-decoration:none}
+.ccfilt{flex-wrap:wrap;gap:6px;margin:8px 0 12px}.ccfilt .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.cclist{display:grid;gap:6px}
+.ccg{display:grid;grid-template-columns:58px 1fr auto auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.ccg:hover{transform:translateY(-1px);box-shadow:0 8px 20px -14px rgba(0,0,0,.35)}
+.ccr{font-weight:800;font-size:13px;text-align:center;padding:6px 0;border-radius:9px;background:#eee;color:#555}
+.r1 .ccr{background:#e3f1d9;color:#3f7a22}.r0 .ccr{background:#f8e0dd;color:#b03a2c}
+.ccm{min-width:0}.ccm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ccm small{color:var(--mute);font-weight:600}
+.ccm span,.cca span{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cca{text-align:right}.cca b{font-size:17px}.ccb{display:flex;gap:6px}
+@media(max-width:700px){.ccg{grid-template-columns:50px 1fr auto;gap:8px}.ccb{grid-column:2/4;justify-content:flex-end}}
