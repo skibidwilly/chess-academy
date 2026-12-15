@@ -440,7 +440,7 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
    <div class="plan panel">
     <div class="plan-head"><div><h2>Today's training</h2><p class="label" id="planHead"></p></div><div class="streakb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/></svg><b id="streak">0</b><span id="streakLbl">day streak</span></div></div>
     <div class="plan-body"><ol class="planlist" id="planList"></ol>
-     <div class="speaker plan-sam"><div class="sp-face" id="planFace"></div><div class="sp-body"><div class="sp-top"><b>Coach Sam</b></div><p class="b-txt" id="planSay"></p></div></div></div>
+     <div class="speaker plan-sam"><div class="sp-face" id="planFace"></div><div class="sp-body"><div class="sp-top"><b class="coachName">Coach Sam</b></div><p class="b-txt" id="planSay"></p></div></div></div>
    </div>
    <div class="tiles" id="tiles"></div>
   </section>
@@ -462,12 +462,17 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
 
   <section id="v-openings" class="view wrap" hidden>
    <div id="opick">
-    <div class="vhead"><div><h1>Learn openings</h1><p>Play through each opening move by move, or learn famous traps. You make your side's moves; the board explains why each one is played.</p></div></div>
+    <div class="vhead"><div><h1>Learn openings</h1><p>130 openings and variations, grouped by family. Play your side's moves and the board explains each one, or race the clock in Opening Rush.</p></div></div>
+    <div class="orushc panel"><div class="orc-t"><span class="orc-i" aria-hidden="true">⏱</span><div><h3>Opening Rush</h3><p class="hint-t">60 seconds. Play the book moves of random openings as fast as you can. A wrong move costs 5 seconds, finishing a line gives you 3 more.</p><p class="label">Best score: <b id="rushBest">0</b></p></div></div>
+     <div class="row"><button class="btn go" data-rush="all">Start Rush</button><button class="btn" data-rush="w">White lines only</button><button class="btn" data-rush="b">Black lines only</button></div></div>
+    <div class="osearch"><input id="osearch" type="search" placeholder="Search openings: Najdorf, London, gambit…" aria-label="Search openings" autocomplete="off"><span class="label" id="ocount"></span></div>
     <div class="ofilter" id="ofilter" role="group" aria-label="Filter openings"><button class="btn sm on" data-f="all">All</button><button class="btn sm" data-f="w">Play as White</button><button class="btn sm" data-f="b">Play as Black</button><button class="btn sm" data-f="Beginner">Beginner</button><button class="btn sm" data-f="Intermediate">Intermediate</button><button class="btn sm" data-f="Advanced">Advanced</button><button class="btn sm" data-f="Trap">Traps</button></div>
-    <div class="cards" id="olist"></div>
+    <div id="olist"></div>
    </div>
    <div id="oplay" hidden>
     <button class="back" id="oback"><span aria-hidden="true">←</span> All openings</button>
+    <div class="orush" id="orush" hidden><b id="orTime">60</b><div class="orbar"><i id="orFill"></i></div><span id="orScore"></span></div>
+    <div class="gres" id="orres" hidden></div>
     <div class="duo">
      <div class="bwrap"><div id="oboard" class="board cg-wrap" aria-label="Opening board"></div></div>
      <aside class="panel">
@@ -578,13 +583,14 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
      <aside class="panel">
       <p class="label" id="atitle"></p>
       <div class="speaker"><div class="sp-face" id="aface"></div><div class="sp-body"><div class="sp-top" id="achip"></div><p class="b-txt" id="atxt"></p></div></div>
+      <div id="abest"></div>
       <div id="awhy"></div>
       <div id="aprog"><div class="pbar2"><i id="apbar"></i></div><p class="label" id="apnum"></p></div>
       <div id="asum" hidden>
        <div class="acc" id="aacc"></div>
        <svg id="agraph" class="agraph" role="img" aria-label="Evaluation graph, click to jump to a move"></svg>
        <ol class="moves amoves" id="amoves"></ol>
-       <details class="cnt"><summary>Move ratings for each player</summary><table id="acounts"></table></details>
+       <details class="acnt"><summary>Move ratings for each player</summary><table id="acounts"></table></details>
       </div>
      </aside>
     </div>
@@ -594,7 +600,7 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
    <div class="vhead"><div><h1>Your progress</h1><p>Your Elo rating goes up when you win and down when you lose, more so against stronger opponents. Games against bots and Coach Sam's sparring partner count, unless you used a take back or a hint.</p></div></div>
    <div class="prtop">
     <div class="prcards" id="prCards"></div>
-    <div class="panel prcoach"><div class="speaker"><div class="sp-face" id="prFace"></div><div class="sp-body"><div class="sp-top"><b>Coach Sam</b></div><p class="b-txt" id="prSay"></p></div></div><p class="label" id="prBest"></p></div>
+    <div class="panel prcoach"><div class="speaker"><div class="sp-face" id="prFace"></div><div class="sp-body"><div class="sp-top"><b class="coachName">Coach Sam</b></div><p class="b-txt" id="prSay"></p></div></div><p class="label" id="prBest"></p></div>
    </div>
    <div class="panel"><h3>Where to improve</h3><p class="hint-t">Built from your rated puzzles and from Stockfish checking every move of your games.</p>
     <div class="wgrid"><div><p class="label">Accuracy by game phase</p><div id="wPhase"></div></div><div><p class="label">Weakest puzzle themes</p><div id="wThemes"></div></div></div>
@@ -613,6 +619,7 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
 <script src="lessons.js"></script>
 <script src="openings.js"></script>
 <script src="openings2.js"></script>
+<script src="openings3.js"></script>
 <script src="stockfish.js"></script>
 <script src="review.js"></script>
 <script src="coachface.js"></script>

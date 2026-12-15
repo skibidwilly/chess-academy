@@ -252,11 +252,11 @@ function renderHome(){
  const pct=(a,b)=>Math.round(a/b*100);
  const T=[
   {href:'#learn',title:'Learn chess',desc:'How every piece moves, the special rules and your first checkmates.',done:store.done.length,of:LESSONS.length,unit:'lessons',art:'8/8/p3p3/8/2n5/8/8/R4B2 w - - 0 1'},
-  {href:'#openings',title:'Learn openings',desc:'70 openings and famous traps, explained move by move.',done:store.openings.length,of:OPENINGS.length,unit:'openings',art:playLine(OPENINGS[0].moves.map(m=>m[0]))},
+  {href:'#openings',title:'Learn openings',desc:'130 openings, variations and traps, explained move by move.',done:store.openings.length,of:OPENINGS.length,unit:'openings',art:playLine(OPENINGS[0].moves.map(m=>m[0]))},
   {href:'#puzzles',title:'Puzzles',desc:`6,000 rated puzzles that adapt to you. Your puzzle rating: ${(store.pz||{}).rating||800}.`,art:PUZZLES[2].fen},
   {href:'#drills',title:'Drills',desc:'Endgame technique against Stockfish and a board-vision trainer.',art:'8/8/8/4k3/8/8/8/R3K3 w - - 0 1'},
-  {href:'#bots',title:'Bots',desc:'Six opponents, from a total beginner up to full-strength Stockfish.',art:'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5'},
-  {href:'#coaches',title:'Your coach',desc:'Your own coach rates every move you play with Stockfish.',face:true},
+  {href:'#bots',title:'Bots',desc:'Bots from 1 to 3500 Elo, clocks, tournaments and pass-and-play with a friend.',art:'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5'},
+  {href:'#coaches',title:'Your coach',desc:'Coach Sam or Coach Blitz rates every move you play, live.',face:true},
   {href:'#analysis',title:'Game analysis',desc:'Accuracy, blunders and the best moves for any game.',art:'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4'}];
  $('#tiles').innerHTML=T.map(t=>`<a class="tile" href="${t.href}"><h3>${t.title}</h3><p>${t.desc}</p>${t.of?`<span class="pct">${t.done}/${t.of} ${t.unit}</span><div class="bar"><i style="width:${pct(t.done,t.of)}%"></i></div>`:''}<span class="go">${t.done?'Continue':'Start'} <span aria-hidden="true">→</span></span>${t.face?`<div class="art face-art">${coachFace(COACH_PRESETS.sam,"happy")}</div>`:`<div class="art">${mini(t.art)}</div>`}</a>`).join('');
  const h=new Date().getHours();$('#greet').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', ready to train?';
@@ -311,11 +311,19 @@ const ob=Board(obEl,{moves:s=>!O.o||O.busy||O.done||s.turn!==O.o.side?[]:legal(s
 const omsg=$('#omsg');
 function openingList(){
  const F=openingList.f||'all';
- $('#olist').innerHTML=OPENINGS.map((o,k)=>(F!=='all'&&o.side!==F&&o.level!==F)?'':`<button class="ocard" style="--d:${k}" data-o="${k}">${mini(playLine(o.moves.map(m=>m[0])))}<div><h3>${o.name}</h3><p>${o.desc}</p><div class="tags"><span class="tag ${o.side}">Play as ${o.side==='w'?'White':'Black'}</span><span class="tag">${o.level}</span>${store.openings.includes(o.id)?'<span class="tag done">Learned</span>':''}</div></div></button>`).join('')}
+ const Q=(openingList.q||'').trim().toLowerCase(),FAM=['Italian','Ruy Lopez','Scotch','Petrov','Vienna','King\'s Gambit','Sicilian','French','Caro-Kann','Scandinavian','Pirc','Alekhine','Queen\'s Gambit','Slav','London','Queen\'s Pawn','Catalan','King\'s Indian','Nimzo-Indian','Grünfeld','Benoni','Dutch','English','Other','Traps'];
+ const show=OPENINGS.map((o,k)=>({o,k})).filter(({o})=>(F==='all'||o.side===F||o.level===F)&&(!Q||(o.name+' '+o.family+' '+o.desc).toLowerCase().includes(Q)));
+ const groups={};for(const x of show)(groups[x.o.family]=groups[x.o.family]||[]).push(x);
+ const fams=Object.keys(groups).sort((x,y)=>(FAM.indexOf(x)+1||99)-(FAM.indexOf(y)+1||99));
+ $('#ocount').textContent=`${show.length} of ${OPENINGS.length} lines · ${store.openings.length} learned`;
+ $('#olist').innerHTML=fams.map(f=>{const L=groups[f],done=L.filter(x=>store.openings.includes(x.o.id)).length;
+  return`<section class="ofam"><h2>${esc(f)} <span>${done}/${L.length} learned</span></h2><div class="cards">${L.map(({o,k})=>ocard(o,k)).join('')}</div></section>`}).join('')||'<p class="empty">No openings match your search.</p>'}
+function ocard(o,k){return`<button class="ocard" data-o="${k}">${mini(playLine(o.moves.map(m=>m[0])))}<div><h3>${o.name}</h3><p>${o.desc}</p><div class="tags"><span class="tag ${o.side}">Play as ${o.side==='w'?'White':'Black'}</span><span class="tag">${o.level}</span>${store.openings.includes(o.id)?'<span class="tag done">Learned</span>':''}</div></div></button>`}
 $('#ofilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;openingList.f=b.dataset.f;document.querySelectorAll('#ofilter .btn').forEach(x=>x.classList.toggle('on',x===b));openingList()});
 $('#olist').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b)startOpening(+b.dataset.o)});
-$('#oback').onclick=()=>{$('#oplay').hidden=true;$('#opick').hidden=false;openingList()};
-function startOpening(k){const o=OPENINGS[k];O={o,idx:k,k:0,s:parseFEN(START),busy:false,done:false,gen:(O.gen||0)+1};
+$('#osearch').addEventListener('input',e=>{openingList.q=e.target.value;openingList()});
+$('#oback').onclick=()=>{rushStop(false);$('#orres').hidden=true;$('#oplay').hidden=true;$('#opick').hidden=false;openingList()};
+function startOpening(k,fromRush){if(!fromRush&&RUSH.on)rushStop(false);const o=OPENINGS[k];O={o,idx:k,k:0,s:parseFEN(START),busy:false,done:false,gen:(O.gen||0)+1,rush:!!fromRush};
  $('#opick').hidden=true;$('#oplay').hidden=false;
  ob.flip=o.side==='b';$('#oname').textContent=o.name;$('#oside').textContent=`You play ${o.side==='w'?'White':'Black'} · ${o.level}`;
  $('#onote').textContent=o.desc;say(omsg,'');$('#onext').className='btn';
@@ -325,20 +333,44 @@ function openUI(){const o=O.o;
  $('#oline').innerHTML=o.moves.map(([t],k)=>`${k%2===0?`<b>${k/2+1}.</b> `:''}<span class="${k===O.k-1?'now':''}">${k<O.k?esc(t):'…'}</span>`).join(' ');
  $('#otask').textContent=O.done?'Line complete. Play it again from memory, or pick another opening.':O.s.turn===o.side?`Your move. Play the book move for ${o.side==='w'?'White':'Black'}.`:'Watch the reply…'}
 function openStep(){const o=O.o;openUI();
+ if(O.k>=o.moves.length&&O.rush&&RUSH.on){O.done=true;RUSH.lines++;rushDelta(3000);say(omsg,`${o.name}: done! +3 seconds.`,'good');const gen=O.gen;setTimeout(()=>{if(gen===O.gen&&RUSH.on)rushNext()},RM?100:500);return}
  if(O.k>=o.moves.length){O.done=true;openUI();
   const first=!store.openings.includes(o.id);if(first){store.openings.push(o.id);save();stats();bump('skill')}
   say(omsg,`You know the ${o.name} main line${first?'!':' by heart.'}`,'good');$('#onext').className='btn go';setTimeout(()=>burst(obEl.parentNode),150);return}
  if(O.s.turn!==o.side){O.busy=true;ob.moves=[];const gen=O.gen;
   setTimeout(()=>{if(gen!==O.gen)return;const[t,note]=o.moves[O.k];const ms=legal(O.s);const m=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);
-   O.s=make(O.s,m);O.k++;O.busy=false;ob.set(O.s,{last:m,anim:m});$('#onote').textContent=note;openStep()},RM?200:750)}}
+   O.s=make(O.s,m);O.k++;O.busy=false;ob.set(O.s,{last:m,anim:m});$('#onote').textContent=note;openStep()},RM?150:O.rush?260:750)}}
+// Opening Rush: random book lines against the clock. Wrong move: -5 s. Finished line: +3 s.
+const RUSH={on:false,left:0,score:0,lines:0,miss:0,side:'all',timer:0,last:0};
+function rushPool(){return OPENINGS.map((o,k)=>k).filter(k=>!OPENINGS[k].trap&&(RUSH.side==='all'||OPENINGS[k].side===RUSH.side))}
+function rushStart(side){RUSH.on=true;RUSH.left=60000;RUSH.score=0;RUSH.lines=0;RUSH.miss=0;RUSH.side=side;RUSH.last=performance.now();
+ $('#orush').hidden=false;$('#orres').hidden=true;$('#oplay').classList.add('rushing');rushNext();clearInterval(RUSH.timer);RUSH.timer=setInterval(rushTick,100);playSound('start')}
+function rushNext(){const P=rushPool();let k=P[Math.floor(Math.random()*P.length)];if(P.length>1&&k===O.idx)k=P[(P.indexOf(k)+1)%P.length];startOpening(k,true)}
+function rushTick(){if(!RUSH.on)return;if($('#v-openings').hidden||$('#oplay').hidden){rushStop(false);return}
+ const now=performance.now();RUSH.left-=now-RUSH.last;RUSH.last=now;if(RUSH.left<=0){RUSH.left=0;rushUI();rushEnd();return}rushUI()}
+function rushUI(){const s=RUSH.left/1000;$('#orTime').textContent=s<10?s.toFixed(1):Math.ceil(s);$('#orTime').classList.toggle('low',s<10);
+ $('#orFill').style.width=Math.min(100,RUSH.left/600)+'%';$('#orScore').textContent=`${RUSH.score} moves · ${RUSH.lines} lines`}
+function rushDelta(ms){RUSH.left=Math.max(0,RUSH.left+ms);const d=document.createElement('span');d.className='rdelta '+(ms<0?'bad':'good');d.textContent=(ms>0?'+':'')+ms/1000+'s';$('#orush').appendChild(d);setTimeout(()=>d.remove(),900);rushUI()}
+function rushStop(show){RUSH.on=false;clearInterval(RUSH.timer);$('#oplay').classList.remove('rushing');if(!show)$('#orush').hidden=true}
+function rushEnd(){rushStop(true);O.done=true;ob.set(O.s,{last:null});const best=store.rushBest||0,isBest=RUSH.score>best;if(isBest){store.rushBest=RUSH.score;save()}
+ $('#orres').hidden=false;$('#orres').innerHTML=`<div class="gres-box"><p class="gres-k">Time!</p><h2 class="gres-t">${RUSH.score} correct move${RUSH.score===1?'':'s'}</h2><p class="gres-s">${RUSH.lines} lines finished · ${RUSH.miss} mistakes · ${isBest?'New best!':'Best: '+best}</p>
+  <div class="gres-b"><button class="btn go" data-rr="again">Play again</button><button class="btn" data-rr="close">Back to openings</button></div></div>`;
+ playSound('end');if(isBest)burst(obEl.parentNode);$('#rushBest').textContent=store.rushBest||0}
 function openMove(m){const o=O.o,[t,note]=o.moves[O.k],ms=legal(O.s),played=san(O.s,m,ms).replace(/[+#]/,'');
+ if(RUSH.on&&played===t){RUSH.score++;rushUI()}
+ if(RUSH.on&&played!==t){RUSH.miss++;rushDelta(-5000);const prev=O.s;O.busy=true;ob.set(make(prev,m),{last:m,anim:m});setTimeout(()=>shake(obEl),120);
+  const right=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);say(omsg,`Not the book move: ${t} was right. -5 seconds.`,'bad');
+  const gen=O.gen;setTimeout(()=>{if(gen!==O.gen||!RUSH.on)return;O.busy=false;ob.set(prev,{last:null,arrows:right?[{from:right.from,to:right.to}]:null})},450);return}
  if(played===t){O.s=make(O.s,m);O.k++;ob.set(O.s,{last:m,anim:m});$('#onote').textContent=note;say(omsg,`${t}, correct.`,'good');openStep();return}
  const prev=O.s;O.busy=true;ob.set(make(prev,m),{last:m,anim:m});setTimeout(()=>shake(obEl),240);
  say(omsg,`${played} is playable, but it isn't the book move here. Try again.`,'bad');
  const gen=O.gen;setTimeout(()=>{if(gen!==O.gen)return;O.busy=false;ob.set(prev,{last:null,anim:{from:m.to,to:m.from}})},1300)}
 $('#ohint').onclick=()=>{const o=O.o;if(!o||O.done||O.busy||O.s.turn!==o.side)return;const[t]=o.moves[O.k];const ms=legal(O.s);const m=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);
  ob.hint=m.from;ob.hintTo=m.to;ob.draw();say(omsg,`Move the ${NAME[m.piece.toLowerCase()]} on ${sqName(m.from)}.`)};
-$('#orestart').onclick=()=>startOpening(O.idx);
+$('#orestart').onclick=()=>{if(RUSH.on)return rushStart(RUSH.side);startOpening(O.idx)};
+document.querySelector('#v-openings').addEventListener('click',e=>{const b=e.target.closest('[data-rush]');if(b)rushStart(b.dataset.rush);
+ const r=e.target.closest('[data-rr]');if(r){$('#orres').hidden=true;if(r.dataset.rr==='again')rushStart(RUSH.side);else{$('#orush').hidden=true;$('#oplay').hidden=true;$('#opick').hidden=false;openingList()}}});
+$('#rushBest').textContent=store.rushBest||0;
 $('#onext').onclick=()=>startOpening((O.idx+1)%OPENINGS.length);
 
 /* ---------- Elo rating ---------- */
@@ -709,7 +741,7 @@ async function openReview(game){
  for(const u of game.ucis){const s=pos[pos.length-1],ms=legal(s),m=ms.find(x=>uci(x)===u);if(!m)break;sans.push(san(s,m,ms));moves.push(m);pos.push(make(s,m))}
  A={game,pos,moves,sans,ev:[],an:[],cls:[],acc:[],ply:0,ready:false};
  $('#atitle').textContent=`${game.white} vs ${game.black}`;
- $('#aprog').hidden=false;$('#asum').hidden=true;
+ $('#aprog').hidden=false;$('#asum').hidden=true;if($('#abest'))$('#abest').innerHTML='';
  const meWhite=game.white===(youName()||'You');ab.flip=game.me?game.me==='b':game.mode!=='pgn'&&!meWhite&&game.black===(youName()||'You');
  aGo(0);aSpeak(`Let me run Stockfish over all ${moves.length} moves…`,'think');
  for(let i=0;i<pos.length;i++){
@@ -724,7 +756,56 @@ async function openReview(game){
  A.ready=true;bump('analyzed');$('#aprog').hidden=true;$('#asum').hidden=false;aSummary();aGo(0);
  const wa=accuracyOf(A.acc.filter((_,i)=>i%2===0)),ba=accuracyOf(A.acc.filter((_,i)=>i%2===1));
  let worst=-1,wl=0;for(let i=0;i<moves.length;i++){const me=pos[i].turn,w=v=>me==='w'?winPct(v):100-winPct(v),l=w(A.ev[i])-w(A.ev[i+1]);if(l>wl){wl=l;worst=i}}
- aSpeak(`Done! ${game.white} played with ${wa==null?'–':wa.toFixed(1)}% accuracy and ${game.black} with ${ba==null?'–':ba.toFixed(1)}%.${worst>=0&&wl>15?` The turning point was move ${Math.floor(worst/2)+1}${worst%2?'…':'.'} ${sans[worst]}. Use the arrows to step through the game.`:' Use the arrows to step through the game.'}`,wa!=null&&ba!=null&&Math.max(wa,ba)>85?'happy':'neutral')}
+ aSpeak(`Done! ${game.white} played with ${wa==null?'–':wa.toFixed(1)}% accuracy${A.rating&&A.rating.w?`, a game rating of about ${A.rating.w},`:''} and ${game.black} with ${ba==null?'–':ba.toFixed(1)}%${A.rating&&A.rating.b?` (about ${A.rating.b})`:''}.${worst>=0&&wl>15?` The turning point was move ${Math.floor(worst/2)+1}${worst%2?'…':'.'} ${sans[worst]}. Use the arrows to step through the game.`:' Use the arrows to step through the game.'}`,wa!=null&&ba!=null&&Math.max(wa,ba)>85?'happy':'neutral')}
+// Why a move is good, in plain words, from the position itself (captures, checks, threats, development, safety).
+const PNAME={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'},PVAL={p:1,n:3,b:3,r:5,q:9,k:100};
+function moveIdeas(s,m){const me=s.turn,op=me==='w'?'b':'w',n=make(s,m),out=[],kind=m.piece.toLowerCase();
+ if(status(n)==='mate')return['It is checkmate.'];
+ const capSq=m.ep?m.to+(me==='w'?8:-8):m.to,cap=s.b[capSq];
+ if(m.castle)out.push('It castles: the king gets safe and the rook joins the game.');
+ if(m.promo)out.push('It promotes the pawn to a '+PNAME[m.promo.toLowerCase()]+'.');
+ if(cap){const cv=PVAL[cap.toLowerCase()],safe=!attacked(n.b,m.to,op);
+  if(safe)out.push(`It wins the ${PNAME[cap.toLowerCase()]} on ${sqName(capSq)} for free.`);
+  else if(cv>PVAL[kind])out.push(`It wins material: your ${PNAME[kind]} for the ${PNAME[cap.toLowerCase()]}.`);
+  else out.push(`It trades on ${sqName(capSq)}.`)}
+ if(inCheck(n,op))out.push('It gives check, so the reply is forced.');
+ // what the moved piece now attacks
+ const mine=pseudo(Object.assign({},n,{turn:me,ep:-1})).filter(x=>x.from===m.to&&n.b[x.to]&&colorOf(n.b[x.to])===op&&n.b[x.to].toLowerCase()!=='k');
+ const hits=mine.map(x=>({sq:x.to,p:n.b[x.to].toLowerCase()})).filter(t=>!attacked(n.b,t.sq,op)||PVAL[t.p]>PVAL[kind]).sort((x,y)=>PVAL[y.p]-PVAL[x.p]);
+ if(hits.length>=2||(hits.length&&inCheck(n,op)))out.push(`It ${hits.length>=2||inCheck(n,op)?'forks':'attacks'} ${inCheck(n,op)?'the king and ':''}${hits.slice(0,2).map(t=>'the '+PNAME[t.p]+' on '+sqName(t.sq)).join(' and ')}.`);
+ else if(hits.length)out.push(`It attacks the ${PNAME[hits[0].p]} on ${sqName(hits[0].sq)}.`);
+ // a piece that was hanging and is now safe
+ if(!cap){for(let i=0;i<64;i++){const p=s.b[i];if(!p||colorOf(p)!==me||p.toLowerCase()==='k'||p.toLowerCase()==='p')continue;
+  const was=attacked(s.b,i,op)&&!attacked(s.b,i,me),sq2=i===m.from?m.to:i;if(was&&n.b[sq2]===p&&!(attacked(n.b,sq2,op)&&!attacked(n.b,sq2,me))){out.push(`It saves the ${PNAME[p.toLowerCase()]} that was hanging on ${sqName(i)}.`);break}}}
+ const ply=(s.full||1)*2;
+ if(!out.length&&ply<24&&'nb'.includes(kind)&&(m.from>>3)===(me==='w'?7:0))out.push(`It develops the ${PNAME[kind]} towards the centre.`);
+ if(!out.length&&kind==='p'&&[27,28,35,36].includes(m.to))out.push('It takes space in the centre.');
+ if(!out.length&&kind==='p'&&((me==='w'&&(m.to>>3)<=2)||(me==='b'&&(m.to>>3)>=5)))out.push('It pushes a passed pawn closer to promotion.');
+ if(!out.length&&kind==='k'&&s.b.filter(x=>x&&'qQ'.includes(x)).length===0)out.push('It activates the king, which is a strong piece in the endgame.');
+ return out}
+function bestCard(k){const el=$('#abest');if(!el)return;if(!A||!A.ready||k<1){el.innerHTML='';return}
+ const s=A.pos[k-1],an=A.an[k-1],played=A.moves[k-1],cls=A.cls[k-1];if(!an||!an.best){el.innerHTML='';return}
+ const ms=legal(s),bm=ms.find(x=>uci(x)===an.best);if(!bm){el.innerHTML='';return}
+ const same=uci(bm)===uci(played),bSan=san(s,bm,ms),ideas=moveIdeas(s,bm);
+ const mat=(b,side)=>b.reduce((t,p)=>p&&p.toLowerCase()!=='k'?t+(colorOf(p)===side?1:-1)*PVAL[p.toLowerCase()]:t,0);
+ let pv='',endPos=s;{let t=s,o=[];for(const u of(an.lines[0].pv||[]).slice(0,6)){const l=legal(t),x=l.find(y=>uci(y)===u);if(!x)break;o.push(san(t,x,l));t=make(t,x)}pv=o.join(' ');endPos=t}
+ const mate=an.lines[0].mate,gain=mat(endPos.b,s.turn)-mat(s.b,s.turn);
+ if(mate>0)ideas.unshift(`It leads to a forced checkmate in ${mate}.`);
+ else if(gain>=2&&!ideas.some(x=>/wins/.test(x)))ideas.push(`Stockfish's line wins about ${gain} points of material.`);
+ if(!ideas.length)ideas.push(`A quiet improving move: it keeps everything protected and the evaluation at ${fmtEval(lineToWhite(an.lines[0],s.turn))}.`);
+ const evBest=lineToWhite(an.lines[0],s.turn),sideSign=s.turn==='w'?1:-1,loss=Math.round((evBest-A.ev[k])*sideSign);
+ const close=!same&&(cls==='book'||loss<=35&&['best','excellent','great','brilliant','good'].includes(cls));
+ el.innerHTML=`<div class="bestc${same||close?' ok':''}"><p class="label">${same?'Why this is the best move':close?'Your move was fine. Stockfish\'s top choice':'Best move here'}</p>
+  <p class="bm"><b>${esc(bSan)}</b> <span class="chip-e">${fmtEval(evBest)}</span></p>
+  <p>${esc(ideas.join(' '))}</p>
+  ${!same&&!close&&loss>30?`<p class="hint-t">${esc(A.sans[k-1])} gave away about ${(loss/100).toFixed(1)} pawns of advantage compared with ${esc(bSan)}.</p>`:''}
+  ${pv?`<p class="hint-t">Stockfish's line: ${esc(pv)}</p>`:''}</div>`}
+// Game rating: an Elo estimate from accuracy (the same idea as "game rating" on big chess sites). Only an estimate.
+function gameRating(acc,moves){if(acc==null||moves<6)return null;
+ const P=[[0,100],[40,250],[50,400],[60,700],[70,1000],[75,1200],[80,1400],[85,1650],[90,1950],[94,2300],[97,2650],[99,2900],[100,3000]];
+ let r=P[P.length-1][1];for(let i=0;i<P.length-1;i++){const[x0,y0]=P[i],[x1,y1]=P[i+1];if(acc<=x1){r=y0+(y1-y0)*(acc-x0)/(x1-x0);break}}
+ if(moves<15)r=r*.85+1000*.15;// short games say less: pull towards the middle
+ return Math.round(r/25)*25}
 function whyCard(dg,evB,evA,anB,prev){
  const el=$('#awhy');if(!dg){el.innerHTML='';return}
  const pv=anB&&anB.lines[0]?(()=>{let s=prev,out=[];for(const u of anB.lines[0].pv.slice(0,5)){const ms=legal(s),m=ms.find(x=>uci(x)===u);if(!m)break;out.push(san(s,m,ms));s=make(s,m)}return out.join(' ')})():'';
@@ -733,7 +814,9 @@ function whyCard(dg,evB,evA,anB,prev){
 function aSummary(){
  const g=A.game,count=(cls,side)=>A.cls.filter((c,i)=>c===cls&&i%2===side).length;
  const wa=accuracyOf(A.acc.filter((_,i)=>i%2===0)),ba=accuracyOf(A.acc.filter((_,i)=>i%2===1));
- $('#aacc').innerHTML=`<div class="accc w"><span>${esc(g.white)}</span><b>${wa==null?'–':wa.toFixed(1)}</b><small>accuracy</small></div><div class="accc b"><span>${esc(g.black)}</span><b>${ba==null?'–':ba.toFixed(1)}</b><small>accuracy</small></div>`;
+ const nw=Math.ceil(A.moves.length/2),nb=Math.floor(A.moves.length/2),gw=gameRating(wa,nw),gb=gameRating(ba,nb);
+ $('#aacc').innerHTML=`<div class="accc w"><span>${esc(g.white)}</span><b>${wa==null?'–':wa.toFixed(1)}</b><small>accuracy</small>${gw?`<em class="grate" title="Estimated from accuracy">Game rating ${gw}</em>`:''}</div><div class="accc b"><span>${esc(g.black)}</span><b>${ba==null?'–':ba.toFixed(1)}</b><small>accuracy</small>${gb?`<em class="grate" title="Estimated from accuracy">Game rating ${gb}</em>`:''}</div>`;
+ A.rating={w:gw,b:gb};
  $('#acounts').innerHTML=`<tr><th></th><th>${esc(g.white)}</th><th>${esc(g.black)}</th></tr>`+CLASS_ORDER.map(c=>`<tr><td><span class="mb">${rateIcon(c)}</span> ${CLASSES[c].label}</td><td>${count(c,0)}</td><td>${count(c,1)}</td></tr>`).join('');
  aList();aGraph()}
 function aList(){const rows=[];for(let i=0;i<A.sans.length;i+=2)rows.push(`<li><span>${i/2+1}.</span>${[i,i+1].map(k=>k<A.sans.length?`<button class="mv${A.ply===k+1?' on':''}" data-p="${k+1}">${A.sans[k]}${badgeHTML(A.cls[k])}</button>`:'<b></b>').join('')}</li>`);
@@ -760,8 +843,8 @@ function aGo(k){if(!A)return;k=Math.max(0,Math.min(A.pos.length-1,k));const prev
    $('#achip').innerHTML=`<span class="chip-c" style="color:${CLASSES[cls].col}">${rateIcon(cls)}${CLASSES[cls].label}</span><span class="chip-e">${fmtEval(ev)}</span>`;
    aSpeak(`${A.sans[k-1]}: ${txt.replace(' Press Take back to try again.','')}`,EXPR_FOR[cls]);
    const dg=diagnose(A.pos[k-1],m,cls,{best:A.an[k-1]&&A.an[k-1].best,beforeRes:A.an[k-1],afterRes:A.an[k],evalBefore:A.ev[k-1],evalAfter:A.ev[k]});
-   whyCard(dg,A.ev[k-1],A.ev[k],A.an[k-1],A.pos[k-1])}
-  else{$('#achip').innerHTML='';$('#awhy').innerHTML=''}}}
+   whyCard(dg,A.ev[k-1],A.ev[k],A.an[k-1],A.pos[k-1]);bestCard(k)}
+  else{$('#achip').innerHTML='';$('#awhy').innerHTML='';bestCard(0)}}}
 $('#afirst').onclick=()=>aGo(0);$('#aprev').onclick=()=>aGo(A.ply-1);$('#anext').onclick=()=>aGo(A.ply+1);$('#alast').onclick=()=>aGo(A.pos.length-1);
 $('#apgnx').onclick=()=>{if(A)exportPGN(gamePGN(A.game),'chess-academy-analysis.pgn')};
 $('#aflip').onclick=()=>{ab.flip=!ab.flip;aGo(A.ply)};
@@ -1136,7 +1219,7 @@ new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(t.hidden||!(t i
 function scrollInside(box,el){if(!box||!el)return;const b=box.getBoundingClientRect(),r=el.getBoundingClientRect();
  if(box.scrollHeight>box.clientHeight+2){if(r.top<b.top)box.scrollTop+=r.top-b.top-6;else if(r.bottom>b.bottom)box.scrollTop+=r.bottom-b.bottom+6}
  if(box.scrollWidth>box.clientWidth+2){if(r.left<b.left)box.scrollLeft+=r.left-b.left-12;else if(r.right>b.right)box.scrollLeft+=r.right-b.right+12}}
-function route(){const V=allViews(),v=V.includes(location.hash.slice(1))?location.hash.slice(1):'home';
+function route(){const V=allViews(),v=V.includes(location.hash.slice(1))?location.hash.slice(1):'home';try{document.querySelectorAll('.coachName').forEach(e=>e.textContent=C().name)}catch(_){}
  for(const x of V){const el=$('#v-'+x);if(el)el.hidden=x!==v}
  if(CA.views[v])try{CA.views[v].render()}catch(e){console.error(e)}
  document.querySelectorAll('.nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
