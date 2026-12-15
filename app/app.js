@@ -306,50 +306,77 @@ $('#ldone').onclick=()=>complete('Nice. On to the next lesson when you\'re ready
 
 /* ---------- openings ---------- */
 let O={o:null,k:0,s:null,busy:false,done:false};
+// store.openings = learned (passed practice). store.openStudied = completed the guided line, practice still to do.
+store.openStudied=Array.isArray(store.openStudied)?store.openStudied:[];
+for(const id of store.openings)if(!store.openStudied.includes(id))store.openStudied.push(id);// earlier versions: already learned
+const oStage=id=>store.openings.includes(id)?'learned':store.openStudied.includes(id)?'studied':'new';
 const obEl=$('#oboard');
 const ob=Board(obEl,{moves:s=>!O.o||O.busy||O.done||s.turn!==O.o.side?[]:legal(s),onMove:openMove});
 const omsg=$('#omsg');
 function openingList(){
- const F=openingList.f||'all';
+ const F=openingList.f||'all';try{rushCard()}catch(_){}
  const Q=(openingList.q||'').trim().toLowerCase(),FAM=['Italian','Ruy Lopez','Scotch','Petrov','Vienna','King\'s Gambit','Sicilian','French','Caro-Kann','Scandinavian','Pirc','Alekhine','Queen\'s Gambit','Slav','London','Queen\'s Pawn','Catalan','King\'s Indian','Nimzo-Indian','Grünfeld','Benoni','Dutch','English','Other','Traps'];
  const show=OPENINGS.map((o,k)=>({o,k})).filter(({o})=>(F==='all'||o.side===F||o.level===F)&&(!Q||(o.name+' '+o.family+' '+o.desc).toLowerCase().includes(Q)));
  const groups={};for(const x of show)(groups[x.o.family]=groups[x.o.family]||[]).push(x);
  const fams=Object.keys(groups).sort((x,y)=>(FAM.indexOf(x)+1||99)-(FAM.indexOf(y)+1||99));
- $('#ocount').textContent=`${show.length} of ${OPENINGS.length} lines · ${store.openings.length} learned`;
+ $('#ocount').textContent=`${show.length} of ${OPENINGS.length} lines · ${store.openStudied.length} completed · ${store.openings.length} learned`;
  $('#olist').innerHTML=fams.map(f=>{const L=groups[f],done=L.filter(x=>store.openings.includes(x.o.id)).length;
   return`<section class="ofam"><h2>${esc(f)} <span>${done}/${L.length} learned</span></h2><div class="cards">${L.map(({o,k})=>ocard(o,k)).join('')}</div></section>`}).join('')||'<p class="empty">No openings match your search.</p>'}
-function ocard(o,k){return`<button class="ocard" data-o="${k}">${mini(playLine(o.moves.map(m=>m[0])))}<div><h3>${o.name}</h3><p>${o.desc}</p><div class="tags"><span class="tag ${o.side}">Play as ${o.side==='w'?'White':'Black'}</span><span class="tag">${o.level}</span>${store.openings.includes(o.id)?'<span class="tag done">Learned</span>':''}</div></div></button>`}
+function ocard(o,k){return`<button class="ocard" data-o="${k}">${mini(playLine(o.moves.map(m=>m[0])))}<div><h3>${o.name}</h3><p>${o.desc}</p><div class="tags"><span class="tag ${o.side}">Play as ${o.side==='w'?'White':'Black'}</span><span class="tag">${o.level}</span>${oStage(o.id)==='learned'?'<span class="tag done">Learned</span>':oStage(o.id)==='studied'?'<span class="tag prac">Completed · practise it</span>':''}</div></div></button>`}
 $('#ofilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;openingList.f=b.dataset.f;document.querySelectorAll('#ofilter .btn').forEach(x=>x.classList.toggle('on',x===b));openingList()});
-$('#olist').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b)startOpening(+b.dataset.o)});
+$('#olist').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;const k=+b.dataset.o;startOpening(k,false,oStage(OPENINGS[k].id)==='studied'?'practice':'learn')});
 $('#osearch').addEventListener('input',e=>{openingList.q=e.target.value;openingList()});
 $('#oback').onclick=()=>{rushStop(false);$('#orres').hidden=true;$('#oplay').hidden=true;$('#opick').hidden=false;openingList()};
-function startOpening(k,fromRush){if(!fromRush&&RUSH.on)rushStop(false);const o=OPENINGS[k];O={o,idx:k,k:0,s:parseFEN(START),busy:false,done:false,gen:(O.gen||0)+1,rush:!!fromRush};
+function startOpening(k,fromRush,mode){if(!fromRush&&RUSH.on)rushStop(false);const o=OPENINGS[k];O={o,idx:k,k:0,s:parseFEN(START),busy:false,done:false,gen:(O.gen||0)+1,rush:!!fromRush,mode:fromRush?'rush':mode||'learn',mist:0};
  $('#opick').hidden=true;$('#oplay').hidden=false;
  ob.flip=o.side==='b';$('#oname').textContent=o.name;$('#oside').textContent=`You play ${o.side==='w'?'White':'Black'} · ${o.level}`;
- $('#onote').textContent=o.desc;say(omsg,'');$('#onext').className='btn';
+ const st=oStage(o.id);$('#oside').textContent+=` · ${st==='learned'?'Learned':st==='studied'?'Completed, practice to do':'Not started'}`;
+ $('#onote').textContent=O.mode==='practice'?'Practice: play the whole line from memory. No hints and no explanations. A mistake shows you the right move and restarts the line.':o.desc;say(omsg,'');$('#onext').className='btn';
+ $('#omode').hidden=O.mode==='rush';$('#omLearn').classList.toggle('on',O.mode==='learn');$('#omPrac').classList.toggle('on',O.mode==='practice');
+ $('#omPrac').disabled=st==='new';$('#omPrac').title=st==='new'?'Complete the line first':'';
+ $('#oplay').classList.toggle('practising',O.mode==='practice');
  ob.set(O.s,{last:null});openStep()}
 function openUI(){const o=O.o;
  $('#osteps').innerHTML=o.moves.map((_,k)=>`<i class="${k<O.k?'f':''}"></i>`).join('');
  $('#oline').innerHTML=o.moves.map(([t],k)=>`${k%2===0?`<b>${k/2+1}.</b> `:''}<span class="${k===O.k-1?'now':''}">${k<O.k?esc(t):'…'}</span>`).join(' ');
- $('#otask').textContent=O.done?'Line complete. Play it again from memory, or pick another opening.':O.s.turn===o.side?`Your move. Play the book move for ${o.side==='w'?'White':'Black'}.`:'Watch the reply…'}
+ $('#otask').textContent=O.done?(O.mode==='practice'?'Practice passed.':'Line complete. Now practise it from memory.'):O.s.turn===o.side?(O.mode==='practice'?`From memory: your move${O.mist?` (attempt ${O.mist+1})`:''}.`:`Your move. Play the book move for ${o.side==='w'?'White':'Black'}.`):'Watch the reply…'}
 function openStep(){const o=O.o;openUI();
  if(O.k>=o.moves.length&&O.rush&&RUSH.on){O.done=true;RUSH.lines++;rushDelta(3000);say(omsg,`${o.name}: done! +3 seconds.`,'good');const gen=O.gen;setTimeout(()=>{if(gen===O.gen&&RUSH.on)rushNext()},RM?100:500);return}
+ if(O.k>=o.moves.length&&O.mode==='practice'){O.done=true;openUI();const first=!store.openings.includes(o.id);
+  if(first){store.openings.push(o.id);save();stats();bump('skill')}
+  say(omsg,first?`Learned! You played the ${o.name} from memory. It's now unlocked in Opening Rush.`:`Perfect run. You still know the ${o.name} by heart.`,'good');
+  $('#onext').className='btn go';$('#onext').textContent='Next opening';setTimeout(()=>burst(obEl.parentNode),150);playSound('end');return}
  if(O.k>=o.moves.length){O.done=true;openUI();
-  const first=!store.openings.includes(o.id);if(first){store.openings.push(o.id);save();stats();bump('skill')}
-  say(omsg,`You know the ${o.name} main line${first?'!':' by heart.'}`,'good');$('#onext').className='btn go';setTimeout(()=>burst(obEl.parentNode),150);return}
+  const first=!store.openStudied.includes(o.id);if(first){store.openStudied.push(o.id);save()}
+  say(omsg,`Line complete! Now practise the ${o.name} from memory to mark it as learned.`,'good');
+  $('#onext').className='btn go';$('#onext').textContent='Practise it now';setTimeout(()=>burst(obEl.parentNode),150);return}
  if(O.s.turn!==o.side){O.busy=true;ob.moves=[];const gen=O.gen;
   setTimeout(()=>{if(gen!==O.gen)return;const[t,note]=o.moves[O.k];const ms=legal(O.s);const m=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);
-   O.s=make(O.s,m);O.k++;O.busy=false;ob.set(O.s,{last:m,anim:m});$('#onote').textContent=note;openStep()},RM?150:O.rush?260:750)}}
+   O.s=make(O.s,m);O.k++;O.busy=false;ob.set(O.s,{last:m,anim:m});if(O.mode==='learn')$('#onote').textContent=note;openStep()},RM?150:O.rush?260:O.mode==='practice'?450:750)}}
 // Opening Rush: random book lines against the clock. Wrong move: -5 s. Finished line: +3 s.
-const RUSH={on:false,left:0,score:0,lines:0,miss:0,side:'all',timer:0,last:0};
-function rushPool(){return OPENINGS.map((o,k)=>k).filter(k=>!OPENINGS[k].trap&&(RUSH.side==='all'||OPENINGS[k].side===RUSH.side))}
-function rushStart(side){RUSH.on=true;RUSH.left=60000;RUSH.score=0;RUSH.lines=0;RUSH.miss=0;RUSH.side=side;RUSH.last=performance.now();
+const RUSH={on:false,left:0,score:0,lines:0,miss:0,timer:0,last:0,queue:[]};
+const rushReady=()=>OPENINGS.map((o,k)=>k).filter(k=>store.openings.includes(OPENINGS[k].id));
+// The lines you picked (default: every learned line).
+function rushPool(){const ready=rushReady(),sel=Array.isArray(store.rushSel)?store.rushSel:null;const P=sel?ready.filter(k=>sel.includes(OPENINGS[k].id)):ready;return P.length?P:ready}
+function rushCard(){const n=rushReady().length,p=rushPool().length;
+ $('#rushInfo').textContent=n?`${p} of ${n} learned line${n===1?'':'s'} selected`:'Locked: learn an opening (complete it, then practise it) to unlock Rush.';
+ $('#rushGo').disabled=!n;$('#rushPick').disabled=!n}
+function rushPicker(){const ready=rushReady();const sel=new Set(rushPool().map(k=>OPENINGS[k].id));const fam={};for(const k of ready)(fam[OPENINGS[k].family]=fam[OPENINGS[k].family]||[]).push(k);
+ const d=document.createElement('div');d.className='gopts rpick';d.innerHTML=`<div class="gopts-box"><b>Choose Rush openings</b><p class="hint-t">Only openings you've learned (completed and practised) can go in Rush. Rush plays every line you pick, then starts the list again.</p>
+  <div class="row"><button class="btn sm" data-all="1">Select all</button><button class="btn sm" data-all="0">Clear</button></div>
+  <div class="rplist">${Object.entries(fam).map(([f,ks])=>`<p class="label">${esc(f)}</p>${ks.map(k=>`<label class="tog"><input type="checkbox" value="${OPENINGS[k].id}" ${sel.has(OPENINGS[k].id)?'checked':''}> ${esc(OPENINGS[k].name)} <small>(${OPENINGS[k].side==='w'?'White':'Black'})</small></label>`).join('')}`).join('')}</div>
+  <button class="btn go" data-done="1">Save</button></div>`;
+ document.body.appendChild(d);
+ d.onclick=e=>{const all=e.target.closest('[data-all]');if(all){d.querySelectorAll('input').forEach(i=>i.checked=all.dataset.all==='1');return}
+  if(e.target.closest('[data-done]')||e.target===d){const ids=[...d.querySelectorAll('input:checked')].map(i=>i.value);store.rushSel=ids.length?ids:null;save();d.remove();rushCard()}}}
+function rushStart(){if(!rushPool().length){say(omsg,'Learn an opening first to unlock Rush.','bad');return}RUSH.on=true;RUSH.left=60000;RUSH.score=0;RUSH.lines=0;RUSH.miss=0;RUSH.queue=[];RUSH.last=performance.now();
  $('#orush').hidden=false;$('#orres').hidden=true;$('#oplay').classList.add('rushing');rushNext();clearInterval(RUSH.timer);RUSH.timer=setInterval(rushTick,100);playSound('start')}
-function rushNext(){const P=rushPool();let k=P[Math.floor(Math.random()*P.length)];if(P.length>1&&k===O.idx)k=P[(P.indexOf(k)+1)%P.length];startOpening(k,true)}
+// Go through every chosen line in a shuffled order, then reshuffle and keep going.
+function rushNext(){if(!RUSH.queue.length){RUSH.queue=rushPool().slice().sort(()=>Math.random()-.5);if(RUSH.queue.length>1&&RUSH.queue[0]===O.idx)RUSH.queue.push(RUSH.queue.shift())}startOpening(RUSH.queue.shift(),true)}
 function rushTick(){if(!RUSH.on)return;if($('#v-openings').hidden||$('#oplay').hidden){rushStop(false);return}
  const now=performance.now();RUSH.left-=now-RUSH.last;RUSH.last=now;if(RUSH.left<=0){RUSH.left=0;rushUI();rushEnd();return}rushUI()}
 function rushUI(){const s=RUSH.left/1000;$('#orTime').textContent=s<10?s.toFixed(1):Math.ceil(s);$('#orTime').classList.toggle('low',s<10);
- $('#orFill').style.width=Math.min(100,RUSH.left/600)+'%';$('#orScore').textContent=`${RUSH.score} moves · ${RUSH.lines} lines`}
+ $('#orFill').style.width=Math.min(100,RUSH.left/600)+'%';$('#orScore').textContent=`${RUSH.score} move${RUSH.score===1?'':'s'} · ${RUSH.lines} line${RUSH.lines===1?'':'s'}`}
 function rushDelta(ms){RUSH.left=Math.max(0,RUSH.left+ms);const d=document.createElement('span');d.className='rdelta '+(ms<0?'bad':'good');d.textContent=(ms>0?'+':'')+ms/1000+'s';$('#orush').appendChild(d);setTimeout(()=>d.remove(),900);rushUI()}
 function rushStop(show){RUSH.on=false;clearInterval(RUSH.timer);$('#oplay').classList.remove('rushing');if(!show)$('#orush').hidden=true}
 function rushEnd(){rushStop(true);O.done=true;ob.set(O.s,{last:null});const best=store.rushBest||0,isBest=RUSH.score>best;if(isBest){store.rushBest=RUSH.score;save()}
@@ -361,17 +388,24 @@ function openMove(m){const o=O.o,[t,note]=o.moves[O.k],ms=legal(O.s),played=san(
  if(RUSH.on&&played!==t){RUSH.miss++;rushDelta(-5000);const prev=O.s;O.busy=true;ob.set(make(prev,m),{last:m,anim:m});setTimeout(()=>shake(obEl),120);
   const right=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);say(omsg,`Not the book move: ${t} was right. -5 seconds.`,'bad');
   const gen=O.gen;setTimeout(()=>{if(gen!==O.gen||!RUSH.on)return;O.busy=false;ob.set(prev,{last:null,arrows:right?[{from:right.from,to:right.to}]:null})},450);return}
- if(played===t){O.s=make(O.s,m);O.k++;ob.set(O.s,{last:m,anim:m});$('#onote').textContent=note;say(omsg,`${t}, correct.`,'good');openStep();return}
+ if(played===t){O.s=make(O.s,m);O.k++;ob.set(O.s,{last:m,anim:m});if(O.mode!=='practice')$('#onote').textContent=note;say(omsg,`${t}, correct.`,'good');openStep();return}
+ if(O.mode==='practice'){const prev=O.s,right=ms.find(x=>san(prev,x,ms).replace(/[+#]/,'')===t);O.busy=true;O.mist++;ob.set(make(prev,m),{last:m,anim:m});setTimeout(()=>shake(obEl),200);
+  say(omsg,`Not quite: the book move was ${t}. Watch, then the line starts again.`,'bad');const gen=O.gen;
+  setTimeout(()=>{if(gen!==O.gen)return;ob.set(prev,{last:null,arrows:right?[{from:right.from,to:right.to}]:null})},700);
+  setTimeout(()=>{if(gen!==O.gen)return;const mist=O.mist;startOpening(O.idx,false,'practice');O.mist=mist;openUI()},2600);return}
  const prev=O.s;O.busy=true;ob.set(make(prev,m),{last:m,anim:m});setTimeout(()=>shake(obEl),240);
  say(omsg,`${played} is playable, but it isn't the book move here. Try again.`,'bad');
  const gen=O.gen;setTimeout(()=>{if(gen!==O.gen)return;O.busy=false;ob.set(prev,{last:null,anim:{from:m.to,to:m.from}})},1300)}
-$('#ohint').onclick=()=>{const o=O.o;if(!o||O.done||O.busy||O.s.turn!==o.side)return;const[t]=o.moves[O.k];const ms=legal(O.s);const m=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);
+$('#ohint').onclick=()=>{const o=O.o;if(!o||O.done||O.busy||O.s.turn!==o.side)return;if(O.mode==='practice')return say(omsg,'No hints in practice. Switch to Learn to see the line again.');const[t]=o.moves[O.k];const ms=legal(O.s);const m=ms.find(x=>san(O.s,x,ms).replace(/[+#]/,'')===t);
  ob.hint=m.from;ob.hintTo=m.to;ob.draw();say(omsg,`Move the ${NAME[m.piece.toLowerCase()]} on ${sqName(m.from)}.`)};
-$('#orestart').onclick=()=>{if(RUSH.on)return rushStart(RUSH.side);startOpening(O.idx)};
-document.querySelector('#v-openings').addEventListener('click',e=>{const b=e.target.closest('[data-rush]');if(b)rushStart(b.dataset.rush);
- const r=e.target.closest('[data-rr]');if(r){$('#orres').hidden=true;if(r.dataset.rr==='again')rushStart(RUSH.side);else{$('#orush').hidden=true;$('#oplay').hidden=true;$('#opick').hidden=false;openingList()}}});
-$('#rushBest').textContent=store.rushBest||0;
-$('#onext').onclick=()=>startOpening((O.idx+1)%OPENINGS.length);
+$('#orestart').onclick=()=>{if(RUSH.on)return rushStart();startOpening(O.idx,false,O.mode)};
+$('#rushGo').onclick=()=>rushStart();$('#rushPick').onclick=rushPicker;
+document.querySelector('#v-openings').addEventListener('click',e=>{
+ const r=e.target.closest('[data-rr]');if(r){$('#orres').hidden=true;if(r.dataset.rr==='again')rushStart();else{$('#orush').hidden=true;$('#oplay').hidden=true;$('#opick').hidden=false;openingList()}}});
+$('#rushBest').textContent=store.rushBest||0;rushCard();
+$('#onext').onclick=()=>{if(O.done&&O.mode==='learn')return startOpening(O.idx,false,'practice');$('#onext').textContent='Next opening';startOpening((O.idx+1)%OPENINGS.length,false,oStage(OPENINGS[(O.idx+1)%OPENINGS.length].id)==='studied'?'practice':'learn')};
+$('#omLearn').onclick=()=>startOpening(O.idx,false,'learn');
+$('#omPrac').onclick=()=>{if(oStage(O.o.id)==='new')return say(omsg,'Complete the line in Learn first, then practise it.','bad');startOpening(O.idx,false,'practice')};
 
 /* ---------- Elo rating ---------- */
 // Everyone starts at 800. Each finished game against a bot or Coach Sam's sparring partner changes it

@@ -323,3 +323,15 @@ button,a,.sq,.board,[data-i]{touch-action:manipulation}
 .acnt summary::after{content:"▾";margin-left:auto;color:var(--mute);transition:transform .2s}.acnt[open] summary::after{transform:rotate(180deg)}
 .acnt table{width:100%;margin:0 0 10px}
 @media(max-width:700px){.orushc .row{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.orushc .row .btn.go{grid-column:1/-1}.orushc .row .btn{justify-content:center}}
+
+/* ---------- 1.11: learn -> practise -> learned, Rush picker ---------- */
+.tag.prac{background:#fff4dc;color:#9a6a00;border-color:#f1d79a}
+.omode{margin:0 0 10px}.omode .btn:disabled{opacity:.45}
+.practising #oline{filter:blur(0)}
+.rpick .gopts-box{max-height:85vh;overflow:auto}
+.rplist{display:grid;gap:2px;margin:6px 0 10px}.rplist .label{margin:10px 0 2px}
+.rplist .tog{display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}.rplist small{color:var(--mute)}
+@media(min-width:701px){.rpick:not([hidden]){display:grid;position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.3);place-items:center}.rpick .gopts-box{width:min(520px,92vw);border-radius:20px;background:#fff;padding:20px;display:grid;gap:6px}}
+.cctabs{margin:0 0 14px}
+#v-chesscom .ccplay,#v-chesscom #ccGames,#v-chesscom #ccEmpty{margin-top:0!important}
+#v-chesscom [data-ccp="overview"].panel{margin-top:16px}

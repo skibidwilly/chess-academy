@@ -462,9 +462,9 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
 
   <section id="v-openings" class="view wrap" hidden>
    <div id="opick">
-    <div class="vhead"><div><h1>Learn openings</h1><p>130 openings and variations, grouped by family. Play your side's moves and the board explains each one, or race the clock in Opening Rush.</p></div></div>
-    <div class="orushc panel"><div class="orc-t"><span class="orc-i" aria-hidden="true">⏱</span><div><h3>Opening Rush</h3><p class="hint-t">60 seconds. Play the book moves of random openings as fast as you can. A wrong move costs 5 seconds, finishing a line gives you 3 more.</p><p class="label">Best score: <b id="rushBest">0</b></p></div></div>
-     <div class="row"><button class="btn go" data-rush="all">Start Rush</button><button class="btn" data-rush="w">White lines only</button><button class="btn" data-rush="b">Black lines only</button></div></div>
+    <div class="vhead"><div><h1>Learn openings</h1><p>130 openings and variations. Learn a line with explanations, then practise it from memory to mark it as learned. Learned lines unlock in Opening Rush.</p></div></div>
+    <div class="orushc panel"><div class="orc-t"><span class="orc-i" aria-hidden="true">⏱</span><div><h3>Opening Rush</h3><p class="hint-t">60 seconds to play your learned lines one after another. A wrong move costs 5 seconds, finishing a line gives you 3 more.</p><p class="label"><span id="rushInfo"></span> · Best score: <b id="rushBest">0</b></p></div></div>
+     <div class="row"><button class="btn go" id="rushGo">Start Rush</button><button class="btn" id="rushPick">Choose openings</button></div></div>
     <div class="osearch"><input id="osearch" type="search" placeholder="Search openings: Najdorf, London, gambit…" aria-label="Search openings" autocomplete="off"><span class="label" id="ocount"></span></div>
     <div class="ofilter" id="ofilter" role="group" aria-label="Filter openings"><button class="btn sm on" data-f="all">All</button><button class="btn sm" data-f="w">Play as White</button><button class="btn sm" data-f="b">Play as Black</button><button class="btn sm" data-f="Beginner">Beginner</button><button class="btn sm" data-f="Intermediate">Intermediate</button><button class="btn sm" data-f="Advanced">Advanced</button><button class="btn sm" data-f="Trap">Traps</button></div>
     <div id="olist"></div>
@@ -476,6 +476,7 @@ textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:1
     <div class="duo">
      <div class="bwrap"><div id="oboard" class="board cg-wrap" aria-label="Opening board"></div></div>
      <aside class="panel">
+      <div class="ptabs omode" id="omode"><button class="btn sm on" id="omLearn">1. Learn</button><button class="btn sm" id="omPrac">2. Practise</button></div>
       <p class="label" id="oside"></p>
       <h2 id="oname"></h2>
       <div class="steps" id="osteps"></div>

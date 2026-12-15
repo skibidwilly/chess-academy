@@ -16,8 +16,9 @@ let RUN=null;// running import/analysis
 
 CA.addView({id:'chesscom',group:'improve',label:'Chess.com',after:'intelligence',
  icon:'<path d="M12 3a3 3 0 0 1 3 3c0 1.2-.7 2.2-1.6 2.7L15 13H9l1.6-4.3A3 3 0 0 1 12 3z"/><path d="M8 13h8l1 4H7z"/><path d="M5 21h14v-4H5z"/>',
- html:`<div class="vhead"><div><h1>Connect Chess.com</h1><p>Enter your Chess.com username. Sam downloads your public games, has Stockfish check every move you played, works out what keeps going wrong, and builds a training plan around it.</p></div></div>
-  <div class="itop">
+ html:`<div class="vhead"><div><h1>Connect Chess.com</h1><p>Enter your Chess.com username. Your coach downloads your public games, has Stockfish check every move you played, works out what keeps going wrong, and builds a training plan around it.</p></div></div>
+  <div class="ptabs cctabs" id="ccTabs" role="tablist"><button class="btn sm on" data-cct="overview">Overview</button><button class="btn sm" data-cct="games">Games <span class="cnt" id="ccNGames"></span></button><button class="btn sm" data-cct="report">Report</button><button class="btn sm" data-cct="plan">Plan</button><button class="btn sm" data-cct="play">Play</button></div>
+  <div class="itop" data-ccp="overview">
    <div class="panel">
     <h3>Your account</h3>
     <div class="lineinp"><input id="ccUser" placeholder="Chess.com username" autocomplete="off" aria-label="Chess.com username" maxlength="40"><button class="btn go" id="ccConnect">Connect</button></div>
@@ -36,14 +37,15 @@ CA.addView({id:'chesscom',group:'improve',label:'Chess.com',after:'intelligence'
     </div>
    </div>
   </div>
-  <div class="panel ccplay"><h3>Play on Chess.com</h3>
+  <div class="panel ccplay" data-ccp="play"><h3>Play on Chess.com</h3>
    <p class="hint-t">Chess.com only lets its own app and website play games, so these buttons open Chess.com. Your games come back here when you press Check for new games.</p>
    <div class="row"><a class="btn go" href="https://www.chess.com/play/online" target="_blank" rel="noopener">Play online</a><a class="btn" href="https://www.chess.com/play/online/friends" target="_blank" rel="noopener">Play a friend</a><a class="btn" href="https://www.chess.com/puzzles" target="_blank" rel="noopener">Puzzles</a></div>
    <div class="lineinp" style="margin-top:10px"><input id="ccFriend" placeholder="Friend's Chess.com username" autocomplete="off" maxlength="40" aria-label="Friend's Chess.com username"><button class="btn" id="ccChallenge">Challenge</button></div>
    <p class="hint-t">Want to play a friend on the same phone instead? Bots → Play a friend.</p></div>
   <div id="ccReport"></div>
-  <div class="panel" id="ccGames" style="margin-top:18px" hidden></div>`,
- render(){const c=cc();$('#ccUser').value=c.user||'';profile();report();games();
+  <div class="panel" id="ccGames" data-ccp="games" style="margin-top:18px" hidden></div>
+  <div class="panel ccempty" id="ccEmpty" style="margin-top:18px" hidden></div>`,
+ render(){const c=cc();$('#ccUser').value=c.user||'';profile();report();games();ccShow();
   if(!RUN)CA.samSay('ccSam',c.user?`Connected as ${c.user}. ${analysedGames().length?'Your report and plan are below.':'Import your games and I\'ll get to work.'}`:'Type your Chess.com username and press Connect. I\'ll look at how you really play.',c.user?'happy':'neutral')}});
 
 /* ---------- connect ---------- */
@@ -80,7 +82,7 @@ $('#ccChallenge').onclick=()=>{const u=$('#ccFriend').value.trim();if(!/^[A-Za-z
 /* ---------- every imported game, each one can be reviewed ---------- */
 let GF={res:'all',tc:'all',n:30};
 const RES_TXT={1:'Won',0.5:'Draw',0:'Lost'};
-function games(){const el=$('#ccGames');const all=importedGames().slice().sort((x,y)=>y.date-x.date);el.hidden=!all.length;if(!all.length)return;
+function games(){const el=$('#ccGames');setTimeout(()=>{try{ccShow()}catch(_){}},0);const all=importedGames().slice().sort((x,y)=>y.date-x.date);el.hidden=!all.length;if(!all.length)return;
  const gm=new Map((CA.store.gm||[]).map(x=>[x.id,x]));
  const list=all.filter(g=>(GF.res==='all'||String(g.score)===GF.res)&&(GF.tc==='all'||g.tc===GF.tc));
  const tcs=[...new Set(all.map(g=>g.tc))];
@@ -96,6 +98,15 @@ function games(){const el=$('#ccGames');const all=importedGames().slice().sort((
  el.onclick=e=>{const fb=e.target.closest('[data-f]');if(fb){GF[fb.dataset.f]=fb.dataset.v;GF.n=30;games();return}
   if(e.target.closest('#ccMore')){GF.n+=30;games();return}if(e.target.closest('a'))return;
   const row=e.target.closest('[data-id]');if(!row)return;const g=all.find(x=>String(x.id)===row.dataset.id);if(g)CA.openReview(g)}}
+/* ---------- tabs: Overview, Games, Report, Plan, Play ---------- */
+let CCT='overview';
+function ccShow(){const imp=importedGames().length;
+ document.querySelectorAll('#v-chesscom [data-ccp]').forEach(el=>{const t=el.dataset.ccp;el.style.display=t===CCT?'':'none'});
+ document.querySelectorAll('#ccTabs [data-cct]').forEach(b=>b.classList.toggle('on',b.dataset.cct===CCT));
+ $('#ccNGames').textContent=imp||'';$('#ccNGames').hidden=!imp;
+ const need=!imp&&['games','report','plan'].includes(CCT);const em=$('#ccEmpty');em.hidden=!need;
+ if(need)em.innerHTML=`<h3>Nothing here yet</h3><p class="hint-t">${cc().user?'Import your games on the Overview tab first.':'Connect your Chess.com username on the Overview tab, then import your games.'}</p><button class="btn go" data-cct="overview">Go to Overview</button>`}
+document.querySelector('#v-chesscom').addEventListener('click',e=>{const b=e.target.closest('[data-cct]');if(!b)return;CCT=b.dataset.cct;ccShow();scrollTo({top:0})});
 $('#ccRun').onclick=()=>run(false);$('#ccUpdate').onclick=()=>run(true);
 $('#ccStop').onclick=()=>{if(RUN)RUN.stop=true};
 async function run(onlyNew){const c=cc();if(!c.user||RUN)return;
@@ -144,11 +155,11 @@ function report(){const R=$('#ccReport'),S=stats();if(!S.imp.length){R.innerHTML
  const bar=(v,good)=>`<div class="wbar"><i style="width:${v==null?0:v}%;background:${v==null?'#ccc':v<(good?50:60)?'#ca3431':v<(good?60:75)?'#e58f2a':'#5f9b3c'}"></i></div>`;
  const f=CA.intel.findings(S.an.slice().sort((a,b)=>a.date-b.date).slice(-40)).filter(x=>!x.key.startsWith('th-')&&x.key!=='calc'&&x.key!=='rep');
  const lossN=S.losses.length;
- R.innerHTML=`<div class="panel" style="margin-top:18px"><h3>What your Chess.com games show</h3>
+ R.innerHTML=`<div class="panel" data-ccp="overview" style="margin-top:18px"><h3>What your Chess.com games show</h3>
    <p class="hint-t">${S.imp.length} games imported, ${S.an.length} checked move by move by Stockfish. Results and openings use all imported games; accuracy and mistake types use the checked ones.</p>
    <div class="kpi"><div><b>${S.wins.length}/${S.draws.length}/${lossN}</b><span>wins / draws / losses</span></div><div><b>${S.acc==null?'–':S.acc.toFixed(1)+'%'}</b><span>average accuracy</span></div><div><b>${S.bl==null?'–':S.bl.toFixed(2)}</b><span>blunders per game</span></div><div><b>${S.tact?S.tact.p+'%':'–'}</b><span>tactics found${S.tact?` (${S.tact.f}/${S.tact.c})`:''}</span></div><div><b>${S.def?S.def.p+'%':'–'}</b><span>threats handled${S.def?` (${S.def.f}/${S.def.c})`:''}</span></div><div><b>${S.white==null?'–':Math.round(S.white)+'%'} / ${S.black==null?'–':Math.round(S.black)+'%'}</b><span>score as White / Black</span></div></div>
   </div>
-  <div class="egrid">
+  <div class="egrid" data-ccp="report">
    <div class="panel"><h3>Recurring problems</h3>${f.length?f.slice(0,5).map((x,i)=>`<div class="ifind ${i===0?'top':''}"><div><b>${esc(x.text)}</b><p>${esc(x.detail)}</p></div><div class="row">${x.recs.map(r=>`<button class="btn sm${i===0?' go':''}" data-act="${r[1]}">${esc(r[0])}</button>`).join('')}</div></div>`).join(''):`<p class="empty">${S.an.length<5?'Sam needs at least 5 checked games to spot patterns.':'No single problem stands out. Nice!'}</p>`}
     ${Object.keys(S.cats).length?`<p class="label" style="margin-top:12px">Games with each mistake type (Sam's inference from Stockfish)</p>${Object.entries(S.cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="wrow"><span>${esc(MISTAKE_CATS[k].label)}</span>${bar(v/S.an.length*100,true)}<b>${v}</b><small>of ${S.an.length}</small></div>`).join('')}`:''}</div>
    <div class="panel"><h3>Accuracy by phase</h3>${['opening','middlegame','endgame'].map(k=>`<div class="wrow"><span>${k[0].toUpperCase()+k.slice(1)}</span>${bar(S.ph[k])}<b>${S.ph[k]==null?'–':S.ph[k].toFixed(0)+'%'}</b><small></small></div>`).join('')}
@@ -158,7 +169,7 @@ function report(){const R=$('#ccReport'),S=stats();if(!S.imp.length){R.innerHTML
    <div class="panel"><h3>Results by time control</h3>${S.byTc.map(t=>`<div class="wrow"><span>${esc(t.k)}</span>${bar(t.score,true)}<b>${Math.round(t.score)}%</b><small>${t.n} games</small></div>`).join('')}
     <h3 style="margin-top:16px">Rating in imported games</h3><svg class="chart" id="ccRating"></svg></div>
   </div>
-  <div class="panel" style="margin-top:18px" id="ccPlan"></div>`;
+  <div class="panel" data-ccp="plan" style="margin-top:18px" id="ccPlan"></div>`;ccShow();
  R.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>CA.intelAct(b.dataset.act));
  const byTc={};for(const g of S.imp.slice().sort((a,b)=>a.date-b.date))(byTc[g.tc]=byTc[g.tc]||[]).push(g.myElo);
  const cols={rapid:'#5f9b3c',blitz:'#e58f2a',bullet:'#ca3431',daily:'#749bbf'},len=Math.max(0,...Object.values(byTc).map(a=>a.length));
