@@ -1,7 +1,7 @@
 // Settings and About: backups, data export/import, data health, in-app self-test, version and licences.
 (function(){
 const CA=window.CA,$=CA.$,esc=CA.esc;
-const VERSION='1.11.0';
+const VERSION='1.11.1';
 CA.addView({id:'settings',group:'improve',label:'Settings & about',
  icon:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
  html:`<div class="vhead"><div><h1>Settings &amp; about</h1><p>Your data, backups, a self-test of the chess engine, and the licences of everything inside Chess Academy.</p></div><div class="prate"><b>1.11</b><span>version <em id="sVer"></em></span></div></div>

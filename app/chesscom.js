@@ -21,7 +21,7 @@ CA.addView({id:'chesscom',group:'improve',label:'Chess.com',after:'intelligence'
   <div class="itop" data-ccp="overview">
    <div class="panel">
     <h3>Your account</h3>
-    <div class="lineinp"><input id="ccUser" placeholder="Chess.com username" autocomplete="off" aria-label="Chess.com username" maxlength="40"><button class="btn go" id="ccConnect">Connect</button></div>
+    <div class="lineinp"><input id="ccUser" placeholder="Chess.com username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" aria-label="Chess.com username" maxlength="80"><button class="btn go" id="ccConnect">Connect</button></div>
     <p class="hint-t">No password needed: Chess.com publishes every member's finished games. Nothing is uploaded; games are downloaded and analysed on this computer.</p>
     <p id="ccMsg" class="msg" aria-live="polite"></p>
     <div id="ccProfile"></div>
@@ -40,7 +40,7 @@ CA.addView({id:'chesscom',group:'improve',label:'Chess.com',after:'intelligence'
   <div class="panel ccplay" data-ccp="play"><h3>Play on Chess.com</h3>
    <p class="hint-t">Chess.com only lets its own app and website play games, so these buttons open Chess.com. Your games come back here when you press Check for new games.</p>
    <div class="row"><a class="btn go" href="https://www.chess.com/play/online" target="_blank" rel="noopener">Play online</a><a class="btn" href="https://www.chess.com/play/online/friends" target="_blank" rel="noopener">Play a friend</a><a class="btn" href="https://www.chess.com/puzzles" target="_blank" rel="noopener">Puzzles</a></div>
-   <div class="lineinp" style="margin-top:10px"><input id="ccFriend" placeholder="Friend's Chess.com username" autocomplete="off" maxlength="40" aria-label="Friend's Chess.com username"><button class="btn" id="ccChallenge">Challenge</button></div>
+   <div class="lineinp" style="margin-top:10px"><input id="ccFriend" placeholder="Friend's Chess.com username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" aria-label="Friend's Chess.com username"><button class="btn" id="ccChallenge">Challenge</button></div>
    <p class="hint-t">Want to play a friend on the same phone instead? Bots → Play a friend.</p></div>
   <div id="ccReport"></div>
   <div class="panel" id="ccGames" data-ccp="games" style="margin-top:18px" hidden></div>
@@ -50,9 +50,15 @@ CA.addView({id:'chesscom',group:'improve',label:'Chess.com',after:'intelligence'
 
 /* ---------- connect ---------- */
 $('#ccConnect').onclick=connect;$('#ccUser').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});
-async function connect(){const u=$('#ccUser').value.trim();if(!/^[A-Za-z0-9_-]{2,40}$/.test(u))return CA.say($('#ccMsg'),'That doesn\'t look like a Chess.com username.','bad');
+// Accepts a username, "@name", or a pasted profile link like chess.com/member/name.
+function cleanUser(raw){let u=String(raw||'').trim().replace(/[\u200B-\u200D\uFEFF]/g,'');
+ const m=u.match(/chess\.com\/(?:member|players?|stats\/[a-z]+\/chess|games\/archive)\/([A-Za-z0-9_-]+)/i);if(m)u=m[1];
+ return u.replace(/^@+/,'').replace(/\s+/g,'')}
+async function connect(){const raw=$('#ccUser').value,u=cleanUser(raw);$('#ccUser').value=u;
+ if(/@.+\./.test(raw))return CA.say($('#ccMsg'),'That looks like an email address. Use your Chess.com username instead: it\'s shown at the top of your Chess.com profile.','bad');
+ if(!/^[A-Za-z0-9_-]{2,40}$/.test(u))return CA.say($('#ccMsg'),'Usernames only use letters, numbers, - and _. Check for spaces or other symbols.','bad');
  CA.say($('#ccMsg'),'Looking up '+u+'…');const p=await api('/pub/player/'+u.toLowerCase());
- if(!p.ok)return CA.say($('#ccMsg'),p.status===404?`No Chess.com account called "${u}".`:p.error||`Chess.com could not be reached (error ${p.status}). Check your internet connection.`,'bad');
+ if(!p.ok)return CA.say($('#ccMsg'),p.status===404?`Chess.com has no account with the username "${u}". Check the spelling: use your username (in the Chess.com app, tap your profile; it's the name under your picture), not your display name or email.`:p.status===410?`The account "${u}" has been closed on Chess.com.`:p.status===403||p.status===429?'Chess.com is refusing requests right now. Wait a minute and try again.':p.error||`Chess.com could not be reached (error ${p.status}). Check your internet connection.`,'bad');
  const s=await api('/pub/player/'+u.toLowerCase()+'/stats');const c=cc();
  if(c.user&&c.user.toLowerCase()!==p.json.username.toLowerCase()){/* switching accounts keeps old games but forgets the old plan */c.plan=null}
  c.user=p.json.username;c.profile={name:p.json.name||'',joined:p.json.joined,country:p.json.country,ratings:{}};
@@ -77,7 +83,7 @@ function convert(j,user){const me=j.white.username.toLowerCase()===user?'w':'b',
  const score=mine.result==='win'?1:DRAWS.includes(mine.result)?.5:0,how=score===1?opp.result:score===0?mine.result:mine.result;
  return{id:hashId(j.url||j.pgn.slice(0,200)),date:(j.end_time||0)*1000,white:j.white.username,black:j.black.username,me,result:score===1?(me==='w'?'1-0':'0-1'):score===0?(me==='w'?'0-1':'1-0'):'1/2-1/2',
   ucis:r.ucis,mode:'chesscom',src:'chesscom',ccUser:user,url:j.url,tc:j.time_class,timeControl:j.time_control,rated:!!j.rated,opening:family(j.pgn),myElo:mine.rating,oppElo:opp.rating,score,term:how,ended:true}}
-$('#ccChallenge').onclick=()=>{const u=$('#ccFriend').value.trim();if(!/^[A-Za-z0-9_-]{2,40}$/.test(u))return CA.say($('#ccMsg'),'Type your friend\'s Chess.com username first.','bad');
+$('#ccChallenge').onclick=()=>{const u=cleanUser($('#ccFriend').value);if(!/^[A-Za-z0-9_-]{2,40}$/.test(u))return CA.say($('#ccMsg'),'Type your friend\'s Chess.com username first.','bad');
  window.open('https://www.chess.com/play/online/new?opponent='+encodeURIComponent(u),'_blank','noopener')};
 /* ---------- every imported game, each one can be reviewed ---------- */
 let GF={res:'all',tc:'all',n:30};
